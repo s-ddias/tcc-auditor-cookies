@@ -1,0 +1,17 @@
+{
+ "versao": "0.2",
+ "observacao": "Trechos procurados em id, class, src, href e scripts da página. Só Liferay, Klaro e Drupal EU Cookie Compliance foram conferidos em coletas reais.",
+ "plataformas": {
+  "Liferay": ["CookiesBannerPortlet"],
+  "OneTrust": ["cdn.cookielaw.org", "onetrust-banner-sdk"],
+  "Cookiebot": ["consent.cookiebot.com", "CybotCookiebotDialog"],
+  "CookieYes": ["cdn-cookieyes.com", "cky-consent-container"],
+  "CookieYes (plugin antigo do WordPress)": ["cookie-law-info"],
+  "GOV.BR (Padrão Digital de Governo)": ["br-cookiebar"],
+  "Klaro": ["id:klaro"],
+  "Drupal EU Cookie Compliance": ["\"eu_cookie_compliance\":{", "eu-cookie-compliance-banner"],
+  "Complianz": ["cmplz-cookiebanner"],
+  "AdOpt": ["goadopt.io"],
+  "Osano Cookie Consent": ["cookieconsent.min.js", "cc-window"]
+ }
+}

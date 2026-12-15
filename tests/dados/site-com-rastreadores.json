@@ -1,0 +1,399 @@
+{
+ "targetUrl": "https://cidade-a.sp.gov.br",
+ "destinationUri": "https://cidade-a.sp.gov.br/",
+ "start_time": "2026-12-15T00:00:00.000Z",
+ "browser": {
+  "version": "Chrome/158.0.8127.88"
+ },
+ "failed_pages": [],
+ "hosts": {
+  "requests": {
+   "firstParty": [
+    "cidade-a.sp.gov.br"
+   ],
+   "thirdParty": [
+    "plugin.handtalk.me",
+    "www.googletagmanager.com",
+    "fonts.googleapis.com",
+    "outro-portal.sp.gov.br",
+    "fonts.gstatic.com",
+    "www.youtube.com",
+    "googleads.g.doubleclick.net",
+    "analytics.google.com",
+    "stats.g.doubleclick.net",
+    "www.google.com.br",
+    "static.doubleclick.net",
+    "storage.googleapis.com",
+    "www.google.com",
+    "i.ytimg.com",
+    "jnn-pa.googleapis.com",
+    "www.gstatic.com",
+    "yt3.ggpht.com"
+   ]
+  }
+ },
+ "localStorage": {
+  "https://cidade-a.sp.gov.br": {
+   "HTConfigMenuFirstActivation": {
+    "value": "REMOVIDO",
+    "logs": [
+     {
+      "stack": [
+       {
+        "fileName": "https://plugin.handtalk.me/web/latest/handtalk.min.js"
+       }
+      ]
+     }
+    ]
+   },
+   "LFR_SESSION_STATE_0000": {
+    "value": "REMOVIDO",
+    "logs": [
+     {
+      "stack": [
+       {
+        "fileName": "https://cidade-a.sp.gov.br/o/frontend-js-web/Liferay.js"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "script": {
+  "cmd_args": "--cookie-db cookie-db-pt.json",
+  "node_version": "v26.15.0",
+  "version": {
+   "npm": "5.0.0"
+  }
+ },
+ "cookies": [
+  {
+   "name": "_ga_TESTE00001",
+   "value": "REMOVIDO",
+   "domain": "cidade-a.sp.gov.br",
+   "size": 67,
+   "expires": 1831868832.346729,
+   "expiresDays": 400,
+   "session": false,
+   "category": "desempenho",
+   "firstPartyStorage": true,
+   "logs": [
+    {
+     "type": "Cookie.JS",
+     "stack": [
+      {
+       "fileName": "https://www.googletagmanager.com/gtag/js?id=G-TESTE00001"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "_ga",
+   "value": "REMOVIDO",
+   "domain": "cidade-a.sp.gov.br",
+   "size": 29,
+   "expires": 1831868825.947435,
+   "expiresDays": 400,
+   "session": false,
+   "category": "desempenho",
+   "firstPartyStorage": true,
+   "logs": [
+    {
+     "type": "Cookie.JS",
+     "stack": [
+      {
+       "fileName": "https://www.googletagmanager.com/gtag/js?id=G-TESTE00001"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "COOKIE_SUPPORT",
+   "value": "REMOVIDO",
+   "domain": "cidade-a.sp.gov.br",
+   "size": 18,
+   "expires": 1828844830.163002,
+   "expiresDays": 365,
+   "session": false,
+   "category": "necessario",
+   "firstPartyStorage": true,
+   "logs": [
+    {
+     "type": "Cookie.HTTP",
+     "stack": [
+      {
+       "fileName": "https://cidade-a.sp.gov.br/"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "VISITOR_PRIVACY_METADATA",
+   "value": "REMOVIDO",
+   "domain": "youtube.com",
+   "size": 44,
+   "expires": 1812860830.643789,
+   "expiresDays": 180,
+   "session": false,
+   "category": "publicidade",
+   "firstPartyStorage": false,
+   "logs": [
+    {
+     "type": "Cookie.HTTP",
+     "stack": [
+      {
+       "fileName": "https://www.youtube.com/embed/VIDEO"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "VISITOR_INFO1_LIVE",
+   "value": "REMOVIDO",
+   "domain": "youtube.com",
+   "size": 29,
+   "expires": 1812860830.643737,
+   "expiresDays": 180,
+   "session": false,
+   "category": "publicidade",
+   "firstPartyStorage": false,
+   "logs": [
+    {
+     "type": "Cookie.HTTP",
+     "stack": [
+      {
+       "fileName": "https://www.youtube.com/embed/VIDEO"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "__Secure-ROLLOUT_TOKEN",
+   "value": "REMOVIDO",
+   "domain": "youtube.com",
+   "size": 64,
+   "expires": 1812860830.643652,
+   "expiresDays": 180,
+   "session": false,
+   "category": "publicidade",
+   "firstPartyStorage": false,
+   "logs": [
+    {
+     "type": "Cookie.HTTP",
+     "stack": [
+      {
+       "fileName": "https://www.youtube.com/embed/VIDEO"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "__Secure-YNID",
+   "value": "REMOVIDO",
+   "domain": "youtube.com",
+   "size": 307,
+   "expires": 1812860825.64352,
+   "expiresDays": 180,
+   "session": false,
+   "category": "funcional_ou_necessario",
+   "firstPartyStorage": false,
+   "logs": [
+    {
+     "type": "Cookie.HTTP",
+     "stack": [
+      {
+       "fileName": "https://www.youtube.com/embed/VIDEO"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "JSESSIONID",
+   "value": "REMOVIDO",
+   "domain": "cidade-a.sp.gov.br",
+   "size": 42,
+   "expires": -1,
+   "session": true,
+   "category": "necessario",
+   "firstPartyStorage": true,
+   "logs": [
+    {
+     "type": "Cookie.HTTP",
+     "stack": [
+      {
+       "fileName": "https://cidade-a.sp.gov.br/"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SERVER_ID",
+   "value": "REMOVIDO",
+   "domain": "cidade-a.sp.gov.br",
+   "size": 25,
+   "expires": -1,
+   "session": true,
+   "category": "necessario",
+   "firstPartyStorage": true,
+   "logs": [
+    {
+     "type": "Cookie.HTTP",
+     "stack": [
+      {
+       "fileName": "https://cidade-a.sp.gov.br/"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "YSC",
+   "value": "REMOVIDO",
+   "domain": "youtube.com",
+   "size": 14,
+   "expires": -1,
+   "session": true,
+   "category": "funcional_ou_necessario",
+   "firstPartyStorage": false,
+   "logs": [
+    {
+     "type": "Cookie.HTTP",
+     "stack": [
+      {
+       "fileName": "https://www.youtube.com/embed/VIDEO"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "_ga_TESTE00001",
+   "value": "REMOVIDO",
+   "domain": "gov.br",
+   "expiresDays": 730,
+   "session": false,
+   "category": "desempenho",
+   "firstPartyStorage": false,
+   "logs": [
+    {
+     "type": "Cookie.JS",
+     "stack": [
+      {
+       "fileName": "https://www.googletagmanager.com/gtag/js?id=G-TESTE00001"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "_ga_TESTE00001",
+   "value": "REMOVIDO",
+   "domain": "sp.gov.br",
+   "expiresDays": 730,
+   "session": false,
+   "category": "desempenho",
+   "firstPartyStorage": false,
+   "logs": [
+    {
+     "type": "Cookie.JS",
+     "stack": [
+      {
+       "fileName": "https://www.googletagmanager.com/gtag/js?id=G-TESTE00001"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "_ga",
+   "value": "REMOVIDO",
+   "domain": "gov.br",
+   "expiresDays": 730,
+   "session": false,
+   "category": "desempenho",
+   "firstPartyStorage": false,
+   "logs": [
+    {
+     "type": "Cookie.JS",
+     "stack": [
+      {
+       "fileName": "https://www.googletagmanager.com/gtag/js?id=G-TESTE00001"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "_ga",
+   "value": "REMOVIDO",
+   "domain": "sp.gov.br",
+   "expiresDays": 730,
+   "session": false,
+   "category": "desempenho",
+   "firstPartyStorage": false,
+   "logs": [
+    {
+     "type": "Cookie.JS",
+     "stack": [
+      {
+       "fileName": "https://www.googletagmanager.com/gtag/js?id=G-TESTE00001"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "TESTCOOKIESENABLED",
+   "value": "REMOVIDO",
+   "domain": "www.youtube.com",
+   "expiresDays": 0,
+   "session": false,
+   "firstPartyStorage": false,
+   "logs": [
+    {
+     "type": "Cookie.JS",
+     "stack": [
+      {
+       "fileName": "https://www.youtube.com/s/player/6a2b8527/player_embed_es6_tcl.vflset/pt_BR/base.js"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "beacons": [
+  {
+   "url": "https://www.youtube.com/youtubei/v1/log_event?x=1",
+   "listName": "easyprivacy.txt"
+  },
+  {
+   "url": "https://www.youtube.com/generate_204?x=1",
+   "listName": "easyprivacy.txt"
+  },
+  {
+   "url": "https://www.googletagmanager.com/gtag/js?id=G-TESTE00001",
+   "listName": "easyprivacy.txt"
+  },
+  {
+   "url": "https://analytics.google.com/g/collect?x=1",
+   "listName": "easyprivacy.txt"
+  },
+  {
+   "url": "https://stats.g.doubleclick.net/g/collect?x=1",
+   "listName": "easyprivacy.txt"
+  },
+  {
+   "url": "https://www.google.com.br/ads/ga-audiences?x=1",
+   "listName": "easyprivacy.txt"
+  }
+ ]
+}

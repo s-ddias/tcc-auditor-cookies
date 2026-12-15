@@ -1,0 +1,156 @@
+{
+ "targetUrl": "https://www.cidade-b.sp.gov.br",
+ "destinationUri": "https://www3.cidade-b.sp.gov.br/",
+ "start_time": "2026-12-15T00:00:00.000Z",
+ "browser": {
+  "version": "Chrome/158.0.8127.88"
+ },
+ "failed_pages": [],
+ "hosts": {
+  "requests": {
+   "firstParty": [
+    "www.cidade-b.sp.gov.br"
+   ],
+   "thirdParty": [
+    "www3.cidade-b.sp.gov.br",
+    "cdn.rybena.com.br"
+   ]
+  }
+ },
+ "localStorage": {
+  "https://www3.cidade-b.sp.gov.br": {
+   "transparente_cache_time": {
+    "value": "REMOVIDO",
+    "logs": [
+     {
+      "stack": [
+       {
+        "fileName": "https://www3.cidade-b.sp.gov.br/templates/mod1/js/min/transparente.min.js"
+       }
+      ]
+     }
+    ]
+   },
+   "rybena-state-control": {
+    "value": "REMOVIDO",
+    "logs": [
+     {
+      "stack": [
+       {
+        "fileName": "app:///plugins-web/rybena.js"
+       }
+      ]
+     }
+    ]
+   },
+   "menu_cache_time": {
+    "value": "REMOVIDO",
+    "logs": [
+     {
+      "stack": [
+       {
+        "fileName": "https://www3.cidade-b.sp.gov.br/templates/mod1/js/min/menu.min.js"
+       }
+      ]
+     }
+    ]
+   },
+   "servico_cache_time": {
+    "value": "REMOVIDO",
+    "logs": [
+     {
+      "stack": [
+       {
+        "fileName": "https://www3.cidade-b.sp.gov.br/templates/mod1/js/min/servico.min.js"
+       }
+      ]
+     }
+    ]
+   },
+   "servico_cache": {
+    "value": "REMOVIDO",
+    "logs": [
+     {
+      "stack": [
+       {
+        "fileName": "https://www3.cidade-b.sp.gov.br/templates/mod1/js/min/servico.min.js"
+       }
+      ]
+     }
+    ]
+   },
+   "transparente_cache": {
+    "value": "REMOVIDO",
+    "logs": [
+     {
+      "stack": [
+       {
+        "fileName": "https://www3.cidade-b.sp.gov.br/templates/mod1/js/min/transparente.min.js"
+       }
+      ]
+     }
+    ]
+   },
+   "menu_cache": {
+    "value": "REMOVIDO",
+    "logs": [
+     {
+      "stack": [
+       {
+        "fileName": "https://www3.cidade-b.sp.gov.br/templates/mod1/js/min/menu.min.js"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "script": {
+  "cmd_args": "",
+  "node_version": "v26.15.0",
+  "version": {
+   "npm": "5.0.0"
+  }
+ },
+ "cookies": [
+  {
+   "name": "cookie_sem_classificacao",
+   "value": "REMOVIDO",
+   "domain": "www.cidade-b.sp.gov.br",
+   "size": 58,
+   "expires": -1,
+   "session": true,
+   "firstPartyStorage": true,
+   "logs": [
+    {
+     "type": "Cookie.HTTP",
+     "stack": [
+      {
+       "fileName": "https://www.cidade-b.sp.gov.br/favicon.ico"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "PHPSESSID",
+   "value": "REMOVIDO",
+   "domain": "www3.cidade-b.sp.gov.br",
+   "size": 41,
+   "expires": -1,
+   "session": true,
+   "firstPartyStorage": false,
+   "logs": [
+    {
+     "type": "Cookie.HTTP",
+     "stack": [
+      {
+       "fileName": "https://www3.cidade-b.sp.gov.br/"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "beacons": []
+}

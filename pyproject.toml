@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "auditor-cookies"
+version = "0.1.0"
+description = "Audita cookies e banners de consentimento com base na LGPD e no Guia de Cookies da ANPD"
+readme = "README.md"
+requires-python = ">=3.13"
+# Versões fixas: mudar a lista ou o motor de filtros pode mudar o resultado da coleta.
+dependencies = [
+    "publicsuffixlist==1.1.2.20261214",
+    "adblock==0.6.0",
+    "beautifulsoup4==4.15.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

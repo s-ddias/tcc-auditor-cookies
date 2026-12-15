@@ -1,0 +1,17 @@
+{
+ "versao": "0.1",
+ "observacao": "Lista inicial, a revisar. Um domínio vale também para seus subdomínios.",
+ "publicidade": {
+  "dominios": ["doubleclick.net", "googlesyndication.com", "googleadservices.com", "adnxs.com", "criteo.com", "criteo.net", "taboola.com", "outbrain.com", "bat.bing.com"],
+  "caminhos": ["/ads/ga-audiences", "/pagead/"]
+ },
+ "redes_sociais": {
+  "dominios": ["facebook.com", "facebook.net", "instagram.com", "twitter.com", "x.com", "ads-twitter.com", "tiktok.com", "linkedin.com", "licdn.com", "pinterest.com"],
+  "caminhos": []
+ },
+ "analitico_que_alimenta_publicidade": {
+  "observacao": "Recursos do Google Analytics ligados a públicos de anúncios (item A3).",
+  "dominios": ["stats.g.doubleclick.net"],
+  "caminhos": ["/ads/ga-audiences"]
+ }
+}

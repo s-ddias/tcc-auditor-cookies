@@ -1,0 +1,389 @@
+{
+  "versao": "0.3",
+  "consulta": "2026-12-15",
+  "aviso": "Proposta para revisão. Finalidade e empresa têm fonte; a sugestão de categoria não altera as regras. O campo dados descreve o formato do cookie e os nomes dos campos enviados, vistos nas coletas do piloto (15/12/2026), sem guardar valores: conferir antes de publicar.",
+  "cookies": [
+    {
+      "nome": "_ga",
+      "origem": null,
+      "finalidade": "Distingue um visitante do outro, para contar visitas (Google Analytics).",
+      "sugestao": null,
+      "fonte": "Google Analytics, uso de cookies: https://support.google.com/analytics/answer/11397207",
+      "dados": "Dentro: número aleatório do visitante e data da primeira visita. Enviado ao Google: endereço e título da página, idioma, tamanho da tela e dados do navegador."
+    },
+    {
+      "nome": "_ga_*",
+      "origem": null,
+      "finalidade": "Guarda o estado da visita (Google Analytics).",
+      "sugestao": null,
+      "fonte": "Google Analytics, uso de cookies: https://support.google.com/analytics/answer/11397207",
+      "dados": "Dentro: datas e contadores da visita. Enviado ao Google: endereço e título da página, idioma, tamanho da tela e dados do navegador."
+    },
+    {
+      "nome": "_gid",
+      "origem": null,
+      "finalidade": "Distingue um visitante do outro por 24 horas (Google Analytics).",
+      "sugestao": null,
+      "fonte": "Open Cookie Database, pela cookie-db-pt 0.1.1",
+      "dados": null
+    },
+    {
+      "nome": "_gat*",
+      "origem": null,
+      "finalidade": "Controla a quantidade de pedidos enviados ao Google Analytics.",
+      "sugestao": null,
+      "fonte": "Open Cookie Database, pela cookie-db-pt 0.1.1",
+      "dados": null
+    },
+    {
+      "nome": "_pk_id*",
+      "origem": null,
+      "finalidade": "Guarda um número único do visitante, para reconhecer quem volta (Matomo).",
+      "sugestao": null,
+      "fonte": "Matomo, FAQ 146: https://matomo.org/faq/general/faq_146/",
+      "dados": "Dentro: código do visitante e data da primeira visita. Enviado ao Matomo: endereço e título da página, hora local, tamanho da tela e recursos do navegador."
+    },
+    {
+      "nome": "_pk_ses*",
+      "origem": null,
+      "finalidade": "Guarda dados temporários da visita (Matomo).",
+      "sugestao": null,
+      "fonte": "Matomo, FAQ 146: https://matomo.org/faq/general/faq_146/",
+      "dados": "Dentro: só um sinal de visita em andamento. Enviado ao Matomo: endereço e título da página, hora local, tamanho da tela e recursos do navegador."
+    },
+    {
+      "nome": "_clck",
+      "origem": "clarity.ms",
+      "finalidade": "Guarda um número do visitante e suas preferências neste site (Microsoft Clarity).",
+      "sugestao": "desempenho",
+      "fonte": "Microsoft, Clarity Cookies: https://learn.microsoft.com/en-us/clarity/setup-and-installation/cookie-list",
+      "dados": null
+    },
+    {
+      "nome": "_clsk",
+      "origem": "clarity.ms",
+      "finalidade": "Junta as páginas vistas em uma única gravação da visita (Microsoft Clarity).",
+      "sugestao": "desempenho",
+      "fonte": "Microsoft, Clarity Cookies: https://learn.microsoft.com/en-us/clarity/setup-and-installation/cookie-list",
+      "dados": "Dentro: código, data e hora e endereço de envio."
+    },
+    {
+      "nome": "CLID",
+      "origem": "clarity.ms",
+      "finalidade": "Registra a primeira vez que o Clarity viu o visitante, em qualquer site que o use.",
+      "sugestao": null,
+      "fonte": "Microsoft, Clarity Cookies: https://learn.microsoft.com/en-us/clarity/setup-and-installation/cookie-list",
+      "dados": null
+    },
+    {
+      "nome": "MUID",
+      "origem": null,
+      "finalidade": "Identifica o navegador em sites da Microsoft, para publicidade, medição e operação.",
+      "sugestao": null,
+      "fonte": "Microsoft, Clarity Cookies: https://learn.microsoft.com/en-us/clarity/setup-and-installation/cookie-list",
+      "dados": "Um código. Só a empresa sabe o que liga a ele."
+    },
+    {
+      "nome": "SM",
+      "origem": "clarity.ms",
+      "finalidade": "Sincroniza o identificador MUID entre domínios da Microsoft.",
+      "sugestao": "publicidade",
+      "fonte": "Microsoft, Clarity Cookies: https://learn.microsoft.com/en-us/clarity/setup-and-installation/cookie-list",
+      "dados": "Dentro: só um sinal, sem código do visitante."
+    },
+    {
+      "nome": "YSC",
+      "origem": "youtube.com",
+      "finalidade": "Segurança: confirma que os pedidos da visita partem do próprio usuário (YouTube).",
+      "sugestao": null,
+      "fonte": "Google, Como o Google usa cookies: https://policies.google.com/technologies/cookies",
+      "dados": "Um código. Só a empresa sabe o que liga a ele."
+    },
+    {
+      "nome": "VISITOR_INFO1_LIVE",
+      "origem": "youtube.com",
+      "finalidade": "Mede o uso do YouTube e pode servir para recomendações e publicidade.",
+      "sugestao": null,
+      "fonte": "Google, Como o Google usa cookies: https://policies.google.com/technologies/cookies",
+      "dados": "Um código. Só a empresa sabe o que liga a ele."
+    },
+    {
+      "nome": "__Secure-YNID",
+      "origem": "youtube.com",
+      "finalidade": "Guarda preferências e detecta problemas no YouTube; pode servir para publicidade.",
+      "sugestao": "publicidade",
+      "fonte": "Google, Como o Google usa cookies: https://policies.google.com/technologies/cookies",
+      "dados": "Um código. Só a empresa sabe o que liga a ele."
+    },
+    {
+      "nome": "__Secure-ROLLOUT_TOKEN",
+      "origem": "youtube.com",
+      "finalidade": "Lança novos recursos do YouTube e mede o efeito deles.",
+      "sugestao": null,
+      "fonte": "Google, Como o Google usa cookies: https://policies.google.com/technologies/cookies",
+      "dados": "Um código. Só a empresa sabe o que liga a ele."
+    },
+    {
+      "nome": "KEYCLOAK_3P_COOKIE",
+      "origem": null,
+      "finalidade": "Testa se o navegador aceita cookies de terceiros, para o login. Feito para ser apagado logo depois.",
+      "sugestao": "necessario",
+      "fonte": "Código-fonte do Keycloak 21.1.2 (3p-cookies-step1.html e step2.html)",
+      "dados": "Só a palavra \"supported\"."
+    },
+    {
+      "nome": "KEYCLOAK_3P_COOKIE_SAMESITE",
+      "origem": null,
+      "finalidade": "Testa se o navegador aceita cookies de terceiros, para o login. Feito para ser apagado logo depois.",
+      "sugestao": "necessario",
+      "fonte": "Código-fonte do Keycloak 21.1.2 (3p-cookies-step1.html e step2.html)",
+      "dados": "Só a palavra \"supported\"."
+    },
+    {
+      "nome": "ahoy_visitor",
+      "origem": "powrcdn.com",
+      "finalidade": "Registra estatísticas de uso (POWr).",
+      "sugestao": null,
+      "fonte": "Open Cookie Database, pela cookie-db-pt 0.1.1",
+      "dados": null
+    },
+    {
+      "nome": "ahoy_visit",
+      "origem": "powrcdn.com",
+      "finalidade": "Registra estatísticas de uso (POWr).",
+      "sugestao": null,
+      "fonte": "Open Cookie Database, pela cookie-db-pt 0.1.1",
+      "dados": null
+    },
+    {
+      "nome": "COOKIE_SUPPORT",
+      "origem": null,
+      "finalidade": "Verifica se o navegador aceita cookies (Liferay).",
+      "sugestao": null,
+      "fonte": "cookie-db-pt 0.1.1 (entrada manual)",
+      "dados": "Só a palavra \"true\"."
+    },
+    {
+      "nome": "JSESSIONID*",
+      "origem": null,
+      "finalidade": "Mantém a visita aberta no servidor do site.",
+      "sugestao": null,
+      "fonte": "cookie-db-pt 0.1.1 (entrada manual)",
+      "dados": "Um código da visita. Só o sistema do site sabe o que liga a ele."
+    },
+    {
+      "nome": "PHPSESSID",
+      "origem": null,
+      "finalidade": "Mantém a visita aberta no servidor do site.",
+      "sugestao": null,
+      "fonte": "cookie-db-pt 0.1.1 (entrada manual)",
+      "dados": null
+    },
+    {
+      "nome": "SERVER_ID",
+      "origem": null,
+      "finalidade": "Mantém o visitante no mesmo servidor durante a visita.",
+      "sugestao": null,
+      "fonte": "cookie-db-pt 0.1.1 (entrada manual)",
+      "dados": null
+    }
+  ],
+  "dominios": {
+    "youtube.com": {
+      "empresa": "Google LLC",
+      "servico": "Vídeos do YouTube",
+      "fonte": "Consulta ao DuckDuckGo Tracker Radar (dono do domínio)"
+    },
+    "ytimg.com": {
+      "empresa": "Google LLC",
+      "servico": "Imagens dos vídeos do YouTube",
+      "fonte": "Consulta ao DuckDuckGo Tracker Radar (dono do domínio)"
+    },
+    "ggpht.com": {
+      "empresa": "Google LLC",
+      "servico": "Imagens de canais do YouTube",
+      "fonte": "Consulta ao DuckDuckGo Tracker Radar (dono do domínio)"
+    },
+    "jnn-pa.googleapis.com": {
+      "empresa": "Google LLC",
+      "servico": null,
+      "fonte": "Ajuda do Google, lista de domínios: https://support.google.com/a/answer/2589954"
+    },
+    "fonts.googleapis.com": {
+      "empresa": "Google LLC",
+      "servico": "Fontes de texto (Google Fonts)",
+      "fonte": "Ajuda do Google, lista de domínios: https://support.google.com/a/answer/2589954"
+    },
+    "fonts.gstatic.com": {
+      "empresa": "Google LLC",
+      "servico": "Fontes de texto (Google Fonts)",
+      "fonte": "Ajuda do Google, lista de domínios: https://support.google.com/a/answer/2589954"
+    },
+    "gstatic.com": {
+      "empresa": "Google LLC",
+      "servico": null,
+      "fonte": "Ajuda do Google, lista de domínios: https://support.google.com/a/answer/2589954"
+    },
+    "googleapis.com": {
+      "empresa": "Google LLC",
+      "servico": null,
+      "fonte": "Ajuda do Google, lista de domínios: https://support.google.com/a/answer/2589954"
+    },
+    "google.com": {
+      "empresa": "Google LLC",
+      "servico": null,
+      "fonte": "Consulta ao DuckDuckGo Tracker Radar (dono do domínio)"
+    },
+    "google.com.br": {
+      "empresa": "Google Brasil Internet Ltda.",
+      "servico": null,
+      "fonte": "Registro do domínio (RDAP)"
+    },
+    "doubleclick.net": {
+      "empresa": "Google LLC",
+      "servico": "Publicidade",
+      "fonte": "Consulta ao DuckDuckGo Tracker Radar (dono do domínio)"
+    },
+    "googletagmanager.com": {
+      "empresa": "Google LLC",
+      "servico": "Carregamento de ferramentas de medição",
+      "fonte": "Consulta ao DuckDuckGo Tracker Radar (dono do domínio)"
+    },
+    "google-analytics.com": {
+      "empresa": "Google LLC",
+      "servico": "Medição de visitas (Google Analytics)",
+      "fonte": "Consulta ao DuckDuckGo Tracker Radar (dono do domínio)"
+    },
+    "analytics.google.com": {
+      "empresa": "Google LLC",
+      "servico": "Medição de visitas (Google Analytics)",
+      "fonte": "Consulta ao DuckDuckGo Tracker Radar (dono do domínio)"
+    },
+    "clarity.ms": {
+      "empresa": "Microsoft Corporation",
+      "servico": "Medição e gravação da visita (Clarity)",
+      "fonte": "Microsoft, Clarity Cookies: https://learn.microsoft.com/en-us/clarity/setup-and-installation/cookie-list"
+    },
+    "bing.com": {
+      "empresa": "Microsoft Corporation",
+      "servico": null,
+      "fonte": "Consulta ao DuckDuckGo Tracker Radar (dono do domínio)"
+    },
+    "handtalk.me": {
+      "empresa": "Hand Talk Tecnologia Ltda.",
+      "servico": "Tradução para Libras",
+      "fonte": "Rodapé de https://www.handtalk.me/br/"
+    },
+    "vlibras.gov.br": {
+      "empresa": "Governo federal (Ministério da Gestão e da Inovação em Serviços Públicos), com a UFPB",
+      "servico": "Tradução para Libras (VLibras)",
+      "fonte": "https://www.gov.br/governodigital/pt-br/acessibilidade-e-usuario/vlibras"
+    },
+    "ima.sp.gov.br": {
+      "empresa": "Informática de Municípios Associados S/A (IMA)",
+      "servico": null,
+      "fonte": "Cadastro de CNPJ e contrato público, por busca; site da empresa não consultado"
+    },
+    "jsdelivr.net": {
+      "empresa": "Volentio JSD Limited (jsDelivr)",
+      "servico": "Distribuição de arquivos do site",
+      "fonte": "Acordo de tratamento de dados do jsDelivr, por busca: https://www.jsdelivr.com/documents/data-processing-agreement.pdf"
+    },
+    "powr.io": {
+      "empresa": "POWR Inc.",
+      "servico": "Componentes prontos para sites",
+      "fonte": "Consulta ao DuckDuckGo Tracker Radar (dono do domínio)"
+    },
+    "powrcdn.com": {
+      "empresa": "POWR Inc.",
+      "servico": "Componentes prontos para sites",
+      "fonte": "Pelo nome e uso junto com powr.io; confirmar"
+    },
+    "nr-data.net": {
+      "empresa": "New Relic",
+      "servico": "Monitoramento técnico do site",
+      "fonte": "Consulta ao DuckDuckGo Tracker Radar (dono do domínio)"
+    },
+    "newrelic.com": {
+      "empresa": "New Relic",
+      "servico": "Monitoramento técnico do site",
+      "fonte": "Consulta ao DuckDuckGo Tracker Radar (dono do domínio) e política de privacidade da empresa"
+    },
+    "cloudflareinsights.com": {
+      "empresa": "Cloudflare, Inc.",
+      "servico": "Medição de visitas e desempenho",
+      "fonte": "Consulta ao DuckDuckGo Tracker Radar (dono do domínio)"
+    },
+    "cdnjs.cloudflare.com": {
+      "empresa": "Cloudflare, Inc.",
+      "servico": "Distribuição de arquivos do site",
+      "fonte": "Consulta ao DuckDuckGo Tracker Radar (dono do domínio)"
+    },
+    "jquery.com": {
+      "empresa": "OpenJS Foundation",
+      "servico": "Distribuição de arquivos do site",
+      "fonte": "Consulta ao DuckDuckGo Tracker Radar (dono do domínio)"
+    },
+    "addtoany.com": {
+      "empresa": "AddToAny",
+      "servico": "Botões de compartilhamento",
+      "fonte": "Consulta ao DuckDuckGo Tracker Radar (dono do domínio)"
+    },
+    "fontawesome.com": {
+      "empresa": "Fonticons, Inc.",
+      "servico": "Ícones",
+      "fonte": "Consulta ao DuckDuckGo Tracker Radar (dono do domínio)"
+    }
+  },
+  "guarda": [
+    {
+      "servico": "Google Analytics",
+      "cookies": [
+        "_ga",
+        "_ga_*",
+        "_gid"
+      ],
+      "dominios": [
+        "google-analytics.com",
+        "analytics.google.com"
+      ],
+      "prazo": "[PREENCHER: prazo escolhido na sua conta do Google Analytics, em \"Retenção de dados\"]",
+      "link": null,
+      "fonte": "Ajuda do Google Analytics, retenção de dados: https://support.google.com/analytics/answer/7667196?hl=pt-BR"
+    },
+    {
+      "servico": "Matomo",
+      "cookies": [
+        "_pk_id*",
+        "_pk_ses*"
+      ],
+      "dominios": [],
+      "prazo": "[PREENCHER: prazo definido nas configurações de privacidade do Matomo; se a exclusão automática estiver desligada, os registros não têm prazo]",
+      "link": null,
+      "fonte": "Matomo, FAQ 42: https://matomo.org/faq/how-to/faq_42/"
+    },
+    {
+      "servico": "Microsoft Clarity",
+      "cookies": [
+        "_clck",
+        "_clsk"
+      ],
+      "dominios": [
+        "clarity.ms"
+      ],
+      "prazo": "Gravações da visita por 30 dias; as favoritas e uma amostra, por até 9 meses. [CONFERIR]",
+      "link": "https://learn.microsoft.com/en-us/clarity/faq",
+      "fonte": "Microsoft, perguntas frequentes do Clarity: https://learn.microsoft.com/en-us/clarity/faq"
+    },
+    {
+      "servico": "YouTube",
+      "cookies": [],
+      "dominios": [
+        "youtube.com"
+      ],
+      "prazo": "O prazo varia conforme o tipo de dado. [CONFERIR]",
+      "link": "https://policies.google.com/technologies/retention?hl=pt-BR",
+      "fonte": "Google, como retém os dados que coleta: https://policies.google.com/technologies/retention?hl=pt-BR"
+    }
+  ]
+}

@@ -22,6 +22,15 @@ CODIGOS = {
     "B4": ("EV5", "BO3", "X5"),
     "B11": ("R3",),
 }
+# As formas de Martínez et al. (2022), até onde o código da página permite ver.
+FORMAS = (
+    "sem opção",
+    "só aceitar",
+    "aceitar/rejeitar",
+    "seleção por categoria (ou controle total, se forem muitas opções)",
+    "controle deslizante",
+    "indefinida pelo código",
+)
 LGPD = {"B11": ("LGPD, art. 5º, XII",)}
 
 
@@ -45,24 +54,27 @@ def avaliar_bloco_b(
     return [_b0(banner), _b1(deteccao), _b2(banner, a), _b3(banner), _b4(banner, a), _b11(banner, a)]
 
 
-def _b0(b: Banner) -> Item:
+def forma_de_consentimento(b: Banner) -> str:
+    """Uma das FORMAS."""
     aceita, recusa, configura = (
         bool(b.com_acao(x)) for x in (Acao.ACEITAR, Acao.RECUSAR, Acao.CONFIGURAR)
     )
     if b.controle_deslizante:
-        forma = "controle deslizante"
-    elif b.opcoes_marcaveis:
-        forma = "seleção por categoria (ou controle total, se forem muitas opções)"
-    elif aceita and recusa:
-        forma = "aceitar/rejeitar"
-    elif aceita and not configura:
-        forma = "só aceitar"
-    elif not b.botoes:
-        forma = "sem opção"
-    else:
-        forma = "indefinida pelo código"
-    justificativa = f"Forma provável: {forma}."
-    if configura:
+        return "controle deslizante"
+    if b.opcoes_marcaveis:
+        return "seleção por categoria (ou controle total, se forem muitas opções)"
+    if aceita and recusa:
+        return "aceitar/rejeitar"
+    if aceita and not configura:
+        return "só aceitar"
+    if not b.botoes:
+        return "sem opção"
+    return "indefinida pelo código"
+
+
+def _b0(b: Banner) -> Item:
+    justificativa = f"Forma provável: {forma_de_consentimento(b)}."
+    if b.com_acao(Acao.CONFIGURAR):
         justificativa += " Há botão de configurar: ver se ele abre a escolha por categoria."
     evidencias = [f"botão: {x.texto}" for x in b.botoes]
     if b.opcoes_marcaveis:

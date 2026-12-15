@@ -22,8 +22,14 @@ def dados(nome="site-com-rastreadores", html=BANNER, **mudancas):
     coleta = replace(ler_inspecao(DADOS / f"{nome}.json"), **mudancas)
     r = normalizar(coleta, FILTRO)
     itens = avaliar_bloco_a(coleta, r)
-    itens += avaliar_bloco_b(detectar_banner(html), itens, coleta.incompleta)
-    return montar(coleta, r, itens)
+    deteccao = detectar_banner(html)
+    itens += avaliar_bloco_b(deteccao, itens, coleta.incompleta)
+    return montar(coleta, r, itens, deteccao)
+
+
+def test_json_traz_a_forma_do_banner():
+    assert dados()["banner"] == {"encontrado": True, "forma": "só aceitar"}
+    assert dados(html="")["banner"] == {"encontrado": False, "forma": None}
 
 
 def test_relatorio_completo():

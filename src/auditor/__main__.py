@@ -72,8 +72,9 @@ def avaliar(args: argparse.Namespace) -> int:
         coleta = aplicar_base(coleta, args.cookie_db)
     resultado = normalizar(coleta)
     itens = avaliar_bloco_a(coleta, resultado)
-    itens += avaliar_bloco_b(_procurar_banner(args.inspecao, coleta.paginas_com_falha), itens, coleta.incompleta)
-    dados = montar(coleta, resultado, itens)
+    deteccao = _procurar_banner(args.inspecao, coleta.paginas_com_falha)
+    itens += avaliar_bloco_b(deteccao, itens, coleta.incompleta)
+    dados = montar(coleta, resultado, itens, deteccao)
     if args.cookie_db:
         dados["versoes"]["base_de_cookies_reaplicada"] = versao_da_base(args.cookie_db)
     if args.saida:

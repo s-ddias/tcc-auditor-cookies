@@ -113,6 +113,25 @@ Para coletar (use `--limite 3` para começar com poucos, ou `--municipio Nome` p
 | `pagina_incompleta` | O servidor recusou mais de 5% dos scripts e estilos (erro 429 ou 5xx): repetir mais tarde |
 | `falha` | O WEC não terminou (ex.: tempo esgotado) |
 
+## Juntar os resultados da amostra
+
+Gera números e gráficos da amostra, sem nomes, a partir da pasta com os JSONs gravados por `avaliar --saida`:
+
+```powershell
+.venv\Scripts\python -m auditor agregar resultados\coleta --amostra amostra.csv --registro saida\registro.jsonl
+```
+
+Grava em `resultados\coleta\agregado` (ou na pasta de `--saida`) uma página HTML, os gráficos em SVG e uma tabela CSV. Sem `--amostra` e `--registro`, o comando funciona, mas não conta os sites excluídos ou com falha.
+
+- Só entram nas porcentagens os sites com coleta válida. Se o registro e o JSON discordam, vale o mais restritivo.
+- Em cada item, o que não foi verificado sai do total. Os itens B2 a B4 e B11 contam só os sites com banner.
+- Não há linha por site, nome de cookie nem trecho de banner. Uma empresa só aparece se estiver no catálogo e em 3 sites ou mais.
+- Antes de gravar, o programa procura nomes e domínios da amostra na saída. Se achar, não grava nada.
+
+Isso evita expor os sites, mas não garante anonimato: quem conhece a amostra pode visitar os sites e comparar.
+
+JSONs antigos, sem o campo `banner`, precisam ser refeitos com `avaliar` (sem nova visita).
+
 ## Testar
 
 ```powershell

@@ -50,6 +50,11 @@ def montar_quadros(a: Agregado) -> list[Quadro]:
         + (f", sem contar {fora} sem indício de cookies não necessários" if fora else "") + f". {CONFERIR}"
     )
     return [
+        _simples("0-resumo", "Resumo: terceiros antes de qualquer clique (A1 a A3)",
+                 f"{dos_validos} Cada site conta uma vez, pelo pior resultado entre cookies de terceiros não "
+                 "necessários, publicidade ou redes sociais e medição por terceiros. Atenção não é irregularidade: "
+                 "pode haver base legal.",
+                 a.resumo, a.validos),
         _simples("1-amostra", "Da amostra aos sites analisados",
                  "Só os sites com coleta válida entram nas porcentagens seguintes.",
                  {"Amostra inicial": a.total, "Sem exclusão ou bloqueio a robôs": a_coletar,
@@ -101,8 +106,6 @@ def montar_pagina(a: Agregado, quadros: list[Quadro]) -> str:
         "sem identificar as prefeituras, e não valem para todos os municípios.</p>",
         *(f'<p class="aviso alerta">⚠️ {escape(x)}</p>' for x in a.avisos),
         *map(_secao, quadros),
-        "<h2>Indicador da amostra (estilo WLoC)</h2>"
-        "<p>Ainda não calculado: faltam as definições do método e a conferência manual dos banners.</p>",
         "<h2>Como os números foram feitos</h2>",
         _tabela(("Situação do site", "Quantidade"),
                 [(SITUACOES[s], str(a.situacoes[s])) for s in SITUACOES if a.situacoes.get(s)]),

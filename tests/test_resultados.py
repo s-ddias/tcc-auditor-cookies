@@ -28,9 +28,13 @@ def agregado():
     return agregar(resultados(), [da_amostra(c) for c in CIDADES], [tentativa(c) for c in CIDADES[:3]])
 
 
+def quadro(a, arquivo):
+    return next(q for q in montar_quadros(a) if q.arquivo == arquivo)
+
+
 def test_saida_nao_identifica_ninguem(tmp_path):
     arquivos = gravar_agregado(agregado(), tmp_path / "saida")
-    assert len(arquivos) == 10
+    assert len(arquivos) == 11
     tudo = "".join(a.read_text(encoding="utf-8") for a in arquivos).lower()
     for segredo in (*CIDADES, "sp.gov.br", "so-desta-cidade", "codigounico", "texto do banner"):
         assert segredo not in tudo
@@ -47,7 +51,7 @@ def test_com_nome_na_saida_nada_e_gravado(tmp_path):
 def test_nao_verificado_sai_do_total_do_item():
     sites = resultados()
     sites[0]["itens"][3]["conclusao"] = "atencao"  # A4
-    linhas = montar_quadros(agregar(sites))[1].linhas
+    linhas = quadro(agregar(sites), "2-antes-do-clique").linhas
     a4 = {resultado: (n, total) for rotulo, resultado, n, total in linhas if rotulo.startswith("A4")}
     assert a4 == {"Não conforme": (0, 1), "Atenção": (1, 1), "Conforme": (0, 1), "Não verificado": (2, 3)}
 
@@ -55,7 +59,7 @@ def test_nao_verificado_sai_do_total_do_item():
 def test_medicao_em_poucos_sites_nao_aparece():
     sites = resultados()
     sites[0]["cookies"] = []
-    linhas = montar_quadros(agregar(sites))[4].linhas
+    linhas = quadro(agregar(sites), "5-empresas").linhas
     assert linhas == (("Google LLC", "Contatada pelo site", 3, 3),)
 
 
@@ -70,7 +74,7 @@ def test_pagina_nao_carrega_nada_de_fora():
     a = agregado()
     html = montar_pagina(a, montar_quadros(a))
     assert not re.search(r"<(script|link|iframe|img)|href=|src=|url\(|@import", html)
-    assert "Ainda não calculado" in html
+    assert "Resumo: terceiros antes de qualquer clique" in html
     assert "sem valor estatístico" in html
 
 

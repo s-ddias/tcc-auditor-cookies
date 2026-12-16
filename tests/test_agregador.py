@@ -92,6 +92,20 @@ def test_nenhum_site_valido():
     assert (a.validos, a.mediana_de_terceiros, a.empresas) == (0, None, ())
 
 
+# Resumo da amostra
+
+
+def test_resumo_conta_cada_site_uma_vez_pelo_pior_resultado():
+    a = agregar([
+        site("alfalandia", A1="nao_conforme", A2="nao_conforme", A3="nao_verificado"),
+        site("betania", A3="atencao"),
+        site("gamopolis", A4="atencao"),  # analítico próprio não entra no resumo
+        site("deltinha", A2="atencao", A3="nao_verificado"),  # não dá para dizer "só atenção"
+    ])
+    assert a.resumo == {"ao menos um não conforme": 1, "só pontos de atenção": 1, "nada encontrado": 1,
+                        "não verificado": 1}
+
+
 # Banner
 
 

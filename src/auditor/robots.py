@@ -89,6 +89,9 @@ def _combina(regra: str, caminho: str) -> bool:
 
 def _baixar(endereco: str, verificar_certificado: bool = True) -> str:
     contexto = ssl.create_default_context()
+    # O Python recusa cifras antigas que os navegadores ainda aceitam. Sem isto, um
+    # site que abre normalmente ficaria fora da amostra. O certificado segue conferido.
+    contexto.set_ciphers("DEFAULT")
     if not verificar_certificado:
         contexto.check_hostname = False
         contexto.verify_mode = ssl.CERT_NONE

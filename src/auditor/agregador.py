@@ -25,6 +25,8 @@ MINIMO_DE_SITES = 3
 MINIMO_DA_AMOSTRA = 10
 
 ITENS_A = ("A1", "A2", "A3", "A4", "A6")
+# Resumo da amostra: o que terceiros fazem antes da escolha (decisão de 16/12/2026).
+ITENS_DO_RESUMO = ("A1", "A2", "A3")
 ITENS_B = ("B2", "B3", "B4", "B11")
 
 EXCLUIDO = "excluido"
@@ -62,6 +64,7 @@ class Agregado:
     validos: int
     situacoes: dict[str, int]
     itens_a: dict[str, dict[str, int]]
+    resumo: dict[str, int]  # cada site conta uma vez, pelo pior resultado entre A1 e A3
     com_banner: int
     sem_consentimento: int  # sites sem indício de cookies que precisem de consentimento
     banners_na_conta: int  # com banner, menos os de cima
@@ -147,6 +150,7 @@ def agregar(
         validos=len(validos),
         situacoes=dict(situacoes),
         itens_a={i: _conclusoes(validos, i) for i in ITENS_A},
+        resumo=_resumo(validos),
         com_banner=len(com_banner),
         sem_consentimento=sum(map(_dispensa_consentimento, validos)),
         banners_na_conta=len(na_conta),
@@ -215,6 +219,27 @@ def _conclusoes(resultados: list[dict], id_: str) -> dict[str, int]:
     return _contar(
         (_item(r, id_)["conclusao"] for r in resultados),
         (Conclusao.NAO_CONFORME, Conclusao.ATENCAO, Conclusao.CONFORME, Conclusao.NAO_VERIFICADO),
+    )
+
+
+def _resumo(resultados: list[dict]) -> dict[str, int]:
+    """Cada site uma vez. Sem um dos itens, só dá para afirmar o "não conforme"."""
+    nomes = {
+        Conclusao.NAO_CONFORME: "ao menos um não conforme",
+        Conclusao.NAO_VERIFICADO: "não verificado",
+        Conclusao.ATENCAO: "só pontos de atenção",
+        Conclusao.CONFORME: "nada encontrado",
+    }
+
+    def pior(r: dict) -> str:
+        achadas = {_item(r, i)["conclusao"] for i in ITENS_DO_RESUMO}
+        return next(nome for conclusao, nome in nomes.items() if conclusao in achadas)
+
+    return _contar(
+        map(pior, resultados),
+        tuple(nomes[c] for c in (
+            Conclusao.NAO_CONFORME, Conclusao.ATENCAO, Conclusao.CONFORME, Conclusao.NAO_VERIFICADO
+        )),
     )
 
 

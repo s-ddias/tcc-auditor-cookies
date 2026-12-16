@@ -10,7 +10,7 @@ por folha de estilo (só os escondidos no próprio elemento).
 import json
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 
@@ -21,6 +21,8 @@ PLATAFORMAS = Path(__file__).parents[2] / "dados" / "plataformas-banner.json"
 # Um bloco maior que isso é a própria página, não um banner.
 TAMANHO_MAXIMO = 3000
 TAMANHO_MAXIMO_BOTAO = 60
+# O painel de preferências explica cada categoria: é maior que o banner.
+TAMANHO_MAXIMO_PAINEL = 10_000
 
 SELETOR_BOTOES = "button, a, [role=button], input[type=button], input[type=submit]"
 # Alguns sites fazem o botão com um bloco comum, reconhecível só pela classe
@@ -77,6 +79,7 @@ class Banner:
     opcoes_marcaveis: int  # caixas de seleção, prováveis categorias
     controle_deslizante: bool
     trecho_tacito: str | None
+    categorias_no_painel: int = 0  # caixas no painel de cookies, fora do banner
 
     def com_acao(self, acao: Acao) -> list[Botao]:
         return [b for b in self.botoes if b.acao == acao]
@@ -99,7 +102,8 @@ def detectar_banner(html: str) -> Deteccao:
     visiveis = [b for b in blocos if not _escondido(b)]
     if not visiveis:
         return Deteccao(plataformas, None, escondido=bool(blocos))
-    return Deteccao(plataformas, max(map(_ler_banner, visiveis), key=lambda b: len(b.botoes)))
+    banner = max(map(_ler_banner, visiveis), key=lambda b: len(b.botoes))
+    return Deteccao(plataformas, replace(banner, categorias_no_painel=_categorias_no_painel(pagina)))
 
 
 def classificar_botao(texto: str) -> Acao | None:
@@ -144,6 +148,29 @@ def _blocos_sem_botao(pagina: BeautifulSoup) -> list[Tag]:
         and len(t.get_text()) <= TAMANHO_MAXIMO
         and _fala_de_cookies(t)
     ]
+
+
+def _categorias_no_painel(pagina: BeautifulSoup) -> int:
+    """Maior número de caixas de seleção num mesmo painel que fala de cookies.
+
+    O painel costuma estar escondido até o clique em "Personalizar". Só conta as
+    caixas: se já vêm ligadas, é preciso conferir na tela.
+    """
+    maior = 0
+    for caixa in pagina.select("input[type=checkbox], [role=switch], [role=checkbox]"):
+        for pai in caixa.parents:
+            if pai.name in ("html", "body", "[document]") or len(pai.get_text()) > TAMANHO_MAXIMO_PAINEL:
+                break
+            caixas = pai.select("input[type=checkbox], [role=switch], [role=checkbox]")
+            if len(caixas) > maior and _fala_de_cookies(pai) and (
+                _tem_marca(pai) or all(_caixa_de_cookies(c) for c in caixas)
+            ):
+                maior = len(caixas)
+    return maior
+
+
+def _caixa_de_cookies(caixa: Tag) -> bool:
+    return _tem_marca(caixa) or bool(MARCA_DE_BANNER.search(caixa.get("name") or ""))
 
 
 def _botoes(tag: Tag) -> list[Tag]:

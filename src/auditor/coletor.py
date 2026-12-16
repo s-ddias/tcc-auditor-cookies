@@ -22,7 +22,13 @@ from .robots import conferir_robots
 
 TEMPO_LIMITE_PAGINA_MS = 60_000
 TEMPO_LIMITE_SITE_S = 300
+# Espera depois de a página carregar. A parte 1 usou 3 s, o padrão do WEC, mas
+# há banner que só entra na tela nesse limite (decisão de 16/12/2026).
+ESPERA_S = 8
 REGISTRO = "registro.jsonl"
+
+# Aviso do próprio WEC. Depois dele, o relatório quebra e os dados não são gravados.
+AVISO_SEM_CAPTURAS = "not saving some screenshots"
 
 
 class ErroDeColeta(Exception):
@@ -71,6 +77,7 @@ class Registro:
     versao_navegador: str | None = None
     versao_node: str | None = None
     base_de_cookies: str | None = None
+    espera_s: int | None = None  # vazio nas coletas antigas: 3 s
 
 
 def ler_amostra(caminho: Path) -> list[Site]:
@@ -112,12 +119,15 @@ def versao_da_base(caminho: Path) -> str:
     return f"{versao} (sha256 {hashlib.sha256(conteudo).hexdigest()[:12]})"
 
 
-def coletar_site(site: Site, saida: Path, wec: Path, base: Path, local: str) -> Registro:
+def coletar_site(
+    site: Site, saida: Path, wec: Path, base: Path, local: str, espera_s: int = ESPERA_S
+) -> Registro:
     inicio = _agora()
 
     def registro(status: Status, detalhe: str, robots: str, **extras) -> Registro:
         r = Registro(
-            site.cod_ibge, site.municipio, site.url, status, detalhe, inicio, _agora(), local, robots, **extras
+            site.cod_ibge, site.municipio, site.url, status, detalhe, inicio, _agora(), local, robots,
+            espera_s=espera_s, **extras,
         )
         _gravar(r, saida)
         return r
@@ -129,7 +139,16 @@ def coletar_site(site: Site, saida: Path, wec: Path, base: Path, local: str) -> 
         return registro(Status.BLOQUEADO_ROBOTS, "Site não visitado.", robots.detalhe)
 
     pasta = saida / site.pasta / "output"
-    erro = _rodar_wec(wec, base, site.url, pasta)
+    erro = _rodar_wec(wec, base, site.url, pasta, espera_s)
+    detalhe = ""
+    if erro and _capturas_falharam(pasta):
+        # A nova tentativa apaga a pasta: guarda as capturas que deram certo.
+        capturas = {c.name: c.read_bytes() for c in pasta.glob("screenshot-*.png")}
+        erro = _rodar_wec(wec, base, site.url, pasta, espera_s, capturas=False)
+        pasta.mkdir(parents=True, exist_ok=True)
+        for nome, conteudo in capturas.items():
+            (pasta / nome).write_bytes(conteudo)
+        detalhe = "Coletado sem capturas, na 2ª visita. As capturas que existem são da 1ª."
     if erro:
         return registro(Status.FALHA, erro, robots.detalhe)
     try:
@@ -171,10 +190,12 @@ def coletar_site(site: Site, saida: Path, wec: Path, base: Path, local: str) -> 
             f"{coleta.carga.motivo} Repetir mais tarde.",
             detalhe_robots, **extras,
         )
-    return registro(Status.COLETADO, "", detalhe_robots, **extras)
+    return registro(Status.COLETADO, detalhe, detalhe_robots, **extras)
 
 
-def _rodar_wec(wec: Path, base: Path, url: str, pasta: Path) -> str | None:
+def _rodar_wec(
+    wec: Path, base: Path, url: str, pasta: Path, espera_s: int = ESPERA_S, capturas: bool = True
+) -> str | None:
     """Devolve a descrição do erro, ou None se deu certo."""
     pasta.parent.mkdir(parents=True, exist_ok=True)
     # Chama o script direto pelo Node: o atalho .cmd do Windows passaria a URL
@@ -185,7 +206,9 @@ def _rodar_wec(wec: Path, base: Path, url: str, pasta: Path) -> str | None:
         "--overwrite",  # só chega aqui quem não tem coleta válida
         "--cookie-db", str(base.resolve()),
         "--page-timeout", str(TEMPO_LIMITE_PAGINA_MS),
+        "--sleep", str(espera_s * 1000),
         "--output", str(pasta.resolve()),
+        *([] if capturas else ["--no-screenshots"]),
         url,
     ]
     with (pasta.parent / "wec.log").open("w", encoding="utf-8") as log:
@@ -205,6 +228,13 @@ def _rodar_wec(wec: Path, base: Path, url: str, pasta: Path) -> str | None:
             _encerrar(processo)
             raise
     return _motivo_da_falha(pasta, codigo) if codigo else None
+
+
+def _capturas_falharam(pasta: Path) -> bool:
+    try:
+        return AVISO_SEM_CAPTURAS in (pasta / "inspection-log.ndjson").read_text(encoding="utf-8")
+    except OSError:
+        return False
 
 
 def _motivo_da_falha(pasta: Path, codigo: int) -> str:

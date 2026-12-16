@@ -13,7 +13,7 @@ from pathlib import Path
 from .agregador import ErroDeAgregacao, agregar, ler_registro, ler_resultados
 from .banner import Deteccao, detectar_banner
 from .coletor import (
-    ErroDeColeta, Status, coletar_site, ler_amostra, localizar_wec, pendentes, versao_da_base,
+    ESPERA_S, ErroDeColeta, Status, coletar_site, ler_amostra, localizar_wec, pendentes, versao_da_base,
 )
 from .correcoes import aplicar_correcoes, ler_correcoes
 from .leitor import aplicar_base, ErroDeLeitura, ler_inspecao
@@ -56,6 +56,10 @@ def main() -> int:
     p.add_argument("--limite", type=int, help="coleta só os primeiros N sites pendentes")
     p.add_argument("--executar", action="store_true", help="visita os sites; sem isto, só mostra o plano")
     p.add_argument("--local", help="de onde a coleta é feita, ex.: \"São Paulo, rede doméstica\"")
+    p.add_argument(
+        "--espera", type=int, choices=range(1, 61), default=ESPERA_S, metavar="SEGUNDOS",
+        help=f"espera depois de a página carregar (padrão: {ESPERA_S}; a parte 1 usou 3)",
+    )
     p.add_argument("--wec", type=Path, help="caminho do website-evidence-collector.js")
     p.set_defaults(funcao=coletar)
 
@@ -133,6 +137,7 @@ def coletar(args: argparse.Namespace) -> int:
         print("\nPlano (nenhum site foi visitado):")
         for s in fila:
             print(f"  {s.municipio}: {s.url}")
+        print(f"\nEspera por página: {args.espera} s.")
         print("\nPara visitar os sites, acrescente --executar e --local.")
         return 0
 
@@ -142,7 +147,7 @@ def coletar(args: argparse.Namespace) -> int:
     contagem = Counter()
     for n, site in enumerate(fila, 1):
         print(f"[{n}/{len(fila)}] {site.municipio}... ", end="", flush=True)
-        r = coletar_site(site, args.saida, wec, args.cookie_db, args.local)
+        r = coletar_site(site, args.saida, wec, args.cookie_db, args.local, args.espera)
         contagem[r.status] += 1
         print(r.status.value + (f": {r.detalhe}" if r.detalhe else ""))
     print("\nResumo:", ", ".join(f"{contagem[s]} {s.value}" for s in Status if contagem[s]) or "nada a fazer")

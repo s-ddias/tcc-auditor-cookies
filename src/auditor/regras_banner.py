@@ -67,6 +67,8 @@ def forma_de_consentimento(b: Banner) -> str:
         return "aceitar/rejeitar"
     if aceita and not configura:
         return "só aceitar"
+    if aceita and configura and b.categorias_no_painel >= 2:
+        return "seleção por categoria"  # decisão de 16/12/2026
     if not b.botoes:
         return "sem opção"
     return "indefinida pelo código"
@@ -79,6 +81,8 @@ def _b0(b: Banner) -> Item:
     evidencias = [f"botão: {x.texto}" for x in b.botoes]
     if b.opcoes_marcaveis:
         evidencias.append(f"opções marcáveis: {b.opcoes_marcaveis}")
+    if b.categorias_no_painel:
+        evidencias.append(f"caixas de categoria no painel: {b.categorias_no_painel}")
     return _item("B0", Conclusao.DESCRITIVO, justificativa, evidencias)
 
 

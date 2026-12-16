@@ -55,7 +55,7 @@ def coletar(tmp_path, base, monkeypatch):
     def _coletar(url, url_final=None, erro=None, falhas=(), status_do_script=200):
         visitas = []
 
-        def wec_de_mentira(wec, base, url, pasta):
+        def wec_de_mentira(wec, base, url, pasta, espera_s):
             visitas.append(url)
             if not erro:
                 pasta.mkdir(parents=True)
@@ -111,6 +111,7 @@ def test_coleta_com_sucesso(coletar, servidor, tmp_path):
     assert r.status == Status.COLETADO
     assert r.robots == "sem arquivo (HTTP 404)"
     assert r.base_de_cookies.startswith("0.1 (sha256 ")
+    assert r.espera_s == 8
     assert len(visitas) == 1
     [linha] = (tmp_path / "saida" / "registro.jsonl").read_text(encoding="utf-8").splitlines()
     assert json.loads(linha)["municipio"] == "Cidade Á"
@@ -159,6 +160,36 @@ def test_falha_do_wec_fica_registrada(coletar, servidor):
     assert r.detalhe == "TIMEOUT: demorou"
 
 
+@pytest.mark.parametrize("segunda_da_certo", [True, False])
+def test_falha_nas_capturas_repete_uma_vez_sem_elas(servidor, base, tmp_path, monkeypatch, segunda_da_certo):
+    chamadas = []
+
+    def wec_de_mentira(wec, base, url, pasta, espera_s, capturas=True):
+        chamadas.append(capturas)
+        shutil.rmtree(pasta, ignore_errors=True)
+        pasta.mkdir(parents=True)
+        if capturas:
+            (pasta / "screenshot-top.png").write_bytes(b"primeira")
+        if capturas or not segunda_da_certo:
+            (pasta / "inspection-log.ndjson").write_text(
+                '{"message":"not saving some screenshots due to software limitations"}', encoding="utf-8"
+            )
+            return "O WEC terminou com erro (código 1)."
+        dados = {
+            "targetUrl": url, "destinationUri": url, "cookies": [], "beacons": [],
+            "hosts": {}, "localStorage": {}, "failed_pages": [],
+        }
+        (pasta / "inspection.json").write_text(json.dumps(dados), encoding="utf-8")
+        return None
+
+    monkeypatch.setattr(coletor, "_rodar_wec", wec_de_mentira)
+    r = coletar_site(Site("1", "A", servidor({}), False), tmp_path / "saida", Path("wec.js"), base, "teste")
+    assert chamadas == [True, False]
+    assert r.status == (Status.COLETADO if segunda_da_certo else Status.FALHA)
+    assert ("sem capturas" in r.detalhe) == segunda_da_certo
+    assert (tmp_path / "saida" / "a" / "output" / "screenshot-top.png").read_bytes() == b"primeira"
+
+
 def test_retoma_so_o_que_falta(coletar, servidor, tmp_path):
     url = servidor({})
     site = Site("1", "Cidade Á", url, False)
@@ -204,3 +235,11 @@ def test_motivo_da_falha_vem_do_error_json(tmp_path, base):
     # O "&" da URL precisa chegar inteiro ao WEC.
     erro = coletor._rodar_wec(script, base, "http://x/?a=1&b=2", tmp_path / "cidade" / "output")
     assert erro == "TIMEOUT: http://x/?a=1&b=2"
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="precisa do Node.js")
+def test_espera_chega_ao_wec_em_milissegundos(tmp_path, base):
+    script = tmp_path / "eco.js"
+    script.write_text("console.log(process.argv.join(' ')); process.exit(0)", encoding="utf-8")
+    assert coletor._rodar_wec(script, base, "http://x/", tmp_path / "cidade" / "output", 5) is None
+    assert "--sleep 5000" in (tmp_path / "cidade" / "wec.log").read_text(encoding="utf-8")

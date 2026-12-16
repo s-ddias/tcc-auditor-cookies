@@ -3,6 +3,7 @@ import pytest
 from auditor.banner import Acao, classificar_botao, detectar_banner
 from auditor.regras import Conclusao, Item
 from auditor.regras_banner import avaliar_bloco_b
+from auditor.regras_banner import forma_de_consentimento
 
 COMPLETO = """
 <link href="/o/cookies-banner-web/main.css" rel="stylesheet">
@@ -296,3 +297,36 @@ def test_div_dentro_de_botao_nao_conta_duas_vezes():
 def test_banner_no_meio_da_animacao_conta_como_visivel(estilo, visivel):
     d = detectar(f'<div class="lgpd" style="{estilo}">Usamos cookies. <button>Ciente</button></div>')
     assert (d.banner is not None) == visivel
+
+
+# Forma "seleção por categoria" (decisão de 16/12/2026)
+
+BARRA = '<div class="cookie-bar"><p>Usamos cookies.</p>{}</div>'
+ACEITAR_E_PERSONALIZAR = "<button>Aceitar</button><button>Personalizar</button>"
+PAINEL = (
+    '<div id="painel-cookies" style="display:none"><p>Escolha os cookies.</p>'
+    '<input type="checkbox" name="necessarios" checked disabled>{}</div>'
+)
+OUTRA_CAIXA = '<input type="checkbox" name="estatisticas">'
+
+
+@pytest.mark.parametrize(
+    "html, forma",
+    [
+        (BARRA.format(ACEITAR_E_PERSONALIZAR) + PAINEL.format(OUTRA_CAIXA), "seleção por categoria"),
+        # Sem painel, o link pode só abrir a política.
+        (BARRA.format(ACEITAR_E_PERSONALIZAR), "indefinida pelo código"),
+        (BARRA.format(ACEITAR_E_PERSONALIZAR) + PAINEL.format(""), "indefinida pelo código"),
+        # Caixas de outro assunto não contam.
+        (
+            BARRA.format(ACEITAR_E_PERSONALIZAR) + f"<form><p>Notícias por e-mail</p>{OUTRA_CAIXA * 3}</form>",
+            "indefinida pelo código",
+        ),
+        (
+            BARRA.format(ACEITAR_E_PERSONALIZAR + "<button>Rejeitar</button>") + PAINEL.format(OUTRA_CAIXA),
+            "aceitar/rejeitar",
+        ),
+    ],
+)
+def test_forma_com_painel_de_categorias(html, forma):
+    assert forma_de_consentimento(detectar_banner(f"<body>{html}</body>").banner) == forma

@@ -100,6 +100,8 @@ Para coletar (use `--limite 3` para começar com poucos, ou `--municipio Nome` p
 .venv\Scripts\python -m auditor coletar amostra.csv --cookie-db cookie-db-pt.json --executar --local "cidade e tipo de rede"
 ```
 
+O coletor espera 8 segundos depois de a página carregar, porque alguns banners demoram a aparecer. A primeira coleta usou 3 segundos: para repeti-la igual, acrescente `--espera 3`.
+
 - Visita um site por vez, só a página inicial, e respeita o `robots.txt` (grupo `User-agent: *`).
 - Cada cidade tem uma pasta em `saida/`. O `saida/registro.jsonl` guarda data, local, versões e resultado de cada tentativa.
 - Rodar de novo retoma só o que falta ou falhou.

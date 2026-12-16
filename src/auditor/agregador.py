@@ -82,6 +82,7 @@ class Agregado:
     versoes: dict[str, tuple[str, ...]]
     avisos: tuple[str, ...] = ()
     corrigidos_a_mao: int = 0  # sites com correção manual (ver correcoes.py)
+    banners_conferidos: bool = False  # informado por quem conferiu todas as capturas
     proibidos: frozenset[str] = field(default=frozenset(), repr=False)  # nunca vai para a saída
 
 
@@ -119,6 +120,7 @@ def agregar(
     amostra: list[Site] | None = None,
     registro: list[dict] | None = None,
     corrigidos_a_mao: int = 0,
+    banners_conferidos: bool = False,
 ) -> Agregado:
     por_site = _por_dominio(resultados, lambda r: r["site"]["url_inicial"], "JSON")
     tentativas = _por_dominio(registro or [], lambda r: r["url"], "registro")
@@ -176,6 +178,7 @@ def agregar(
         versoes=versoes,
         avisos=_avisos(validos, situacoes, versoes, amostra, registro),
         corrigidos_a_mao=corrigidos_a_mao,
+        banners_conferidos=banners_conferidos,
         proibidos=_proibidos(resultados, amostra or [], registro or []),
     )
 
@@ -260,7 +263,7 @@ def _presenca_do_banner(resultados: list[dict]) -> dict[str, int]:
     sem_banner = {
         Conclusao.CONFORME: "sem banner, e parece dispensável",
         Conclusao.NAO_CONFORME: "sem banner, com não necessários ativos",
-        Conclusao.ATENCAO: "sem banner visível, a analisar",
+        Conclusao.ATENCAO: "sem banner, depende de análise jurídica",
         Conclusao.NAO_VERIFICADO: "não verificado",
     }
     return _contar(

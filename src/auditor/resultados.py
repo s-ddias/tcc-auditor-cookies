@@ -22,12 +22,13 @@ SITUACOES = {
     Status.BLOQUEADO_ROBOTS: "Bloqueados pelo robots.txt na coleta",
     Status.ROBOTS_NAO_CONFERIDO: "Robots.txt não conferido",
     Status.PAGINA_COM_ERRO: "Página com erro",
-    Status.PAGINA_INCOMPLETA: "Página incompleta",
+    Status.PAGINA_INCOMPLETA: "Página incompleta, bloqueada ou em manutenção",
     Status.FALHA: "Falha na coleta",
     SEM_AVALIACAO: "Coletados, mas ainda sem avaliação",
     SEM_REGISTRO: "Ainda não coletados",
 }
 CONFERIR = "Sugestão não conferida: uma pessoa ainda precisa validar cada banner na captura de tela."
+CONFERIDO = "Banners conferidos nas capturas de tela, com ajuda de IA."
 
 
 @dataclass(frozen=True)
@@ -45,9 +46,10 @@ def montar_quadros(a: Agregado) -> list[Quadro]:
     a_coletar = a.total - a.situacoes.get(EXCLUIDO, 0) - a.situacoes.get(Status.BLOQUEADO_ROBOTS, 0)
     dos_validos = f"Base: {a.validos} site(s) com coleta válida."
     fora = a.com_banner - a.banners_na_conta
+    conferencia = CONFERIDO if a.banners_conferidos else CONFERIR
     do_banner = (
         f"Base: {a.banners_na_conta} site(s) com banner encontrado"
-        + (f", sem contar {fora} sem indício de cookies não necessários" if fora else "") + f". {CONFERIR}"
+        + (f", sem contar {fora} sem indício de cookies não necessários" if fora else "") + f". {conferencia}"
     )
     return [
         _simples("0-resumo", "Resumo: terceiros antes de qualquer clique (A1 a A3)",
@@ -71,11 +73,12 @@ def montar_quadros(a: Agregado) -> list[Quadro]:
                                 if a.mediana_de_terceiros is not None else ""),
                  a.terceiros, a.validos),
         _empresas(a, dos_validos),
-        _simples("6-banner", "Presença de banner (B1)", f"{dos_validos} {CONFERIR}",
+        _simples("6-banner", "Presença de banner (B1)", f"{dos_validos} {conferencia}",
                  a.presenca_do_banner, a.validos),
         _simples("7-forma", "Forma de consentimento (B0)", do_banner, a.formas, a.banners_na_conta),
         _empilhado("8-itens-do-banner", "Como o banner pede a escolha (B2 a B4 e B11)",
-                   f"{do_banner} Número de sites em cada resultado.",
+                   f"{do_banner} Número de sites em cada resultado. No B3, não verificado é o banner sem rejeitar: "
+                   "não há o que comparar.",
                    {f"{i}. {TITULOS[i]}": a.itens_b[i] for i in ITENS_B}, a.banners_na_conta),
     ]
 

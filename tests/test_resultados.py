@@ -78,6 +78,13 @@ def test_pagina_nao_carrega_nada_de_fora():
     assert "sem valor estatístico" in html
 
 
+def test_aviso_de_conferencia_so_some_quando_informado():
+    pendente, feita = (agregar(resultados(), banners_conferidos=x) for x in (False, True))
+    assert "Sugestão não conferida" in quadro(pendente, "6-banner").nota
+    for arquivo in ("6-banner", "7-forma", "8-itens-do-banner"):
+        assert "Sugestão não conferida" not in quadro(feita, arquivo).nota
+
+
 def test_sem_site_valido_nao_quebra():
     a = agregar([site("alfalandia", falha=1)])
     quadros = montar_quadros(a)

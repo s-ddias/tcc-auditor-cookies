@@ -127,6 +127,7 @@ Grava em `resultados\coleta\agregado` (ou na pasta de `--saida`) uma página HTM
 - Em cada item, o que não foi verificado sai do total. Os itens B2 a B4 e B11 contam só os sites com banner.
 - Ficam fora da conta dos itens de consentimento os sites sem indício de cookies não necessários, salvo se o banner oferece recusar ou configurar.
 - Com `--correcoes correcoes.json`, o programa aplica correções feitas à mão nos itens do banner, com motivo, autor e data. Os JSONs dos sites não mudam. O formato está em `src/auditor/correcoes.py`.
+- Com `--banners-conferidos`, a página deixa de dizer que os banners são sugestão. Use só depois de conferir todos nas capturas.
 - Não há linha por site, nome de cookie nem trecho de banner. Uma empresa só aparece se estiver no catálogo e em 3 sites ou mais.
 - Antes de gravar, o programa procura nomes e domínios da amostra na saída. Se achar, não grava nada.
 

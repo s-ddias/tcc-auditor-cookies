@@ -64,6 +64,8 @@ def main() -> int:
     p.add_argument("--amostra", type=Path, help="amostra.csv, para contar os sites excluídos e os que faltam")
     p.add_argument("--registro", type=Path, help="registro.jsonl da coleta, para contar falhas e bloqueios")
     p.add_argument("--correcoes", type=Path, help="JSON com as correções feitas à mão nos itens do banner")
+    p.add_argument("--banners-conferidos", action="store_true",
+                   help="use só depois de conferir todos os banners nas capturas de tela")
     p.add_argument("--saida", type=Path, help="onde gravar (padrão: subpasta \"agregado\" da pasta dos JSONs)")
     p.set_defaults(funcao=juntar)
 
@@ -155,6 +157,7 @@ def juntar(args: argparse.Namespace) -> int:
         ler_amostra(args.amostra) if args.amostra else None,
         ler_registro(args.registro) if args.registro else None,
         corrigidos_a_mao=len(correcoes),
+        banners_conferidos=args.banners_conferidos,
     )
     arquivos = gravar_agregado(agregado, args.saida or args.pasta / "agregado")
     for aviso in agregado.avisos:

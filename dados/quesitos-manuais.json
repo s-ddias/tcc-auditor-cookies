@@ -1,0 +1,34 @@
+{
+ "versao": "0.4",
+ "observacao": "Perguntas da conferência manual, a partir do checklist v0. A regra é a do checklist.",
+ "partes": [
+  {"id": "politica", "nome": "Política", "quesitos": [
+   {"id": "D1", "pergunta": "A página inicial tem link para uma Política de Privacidade que fale de cookies?", "regra": "Confirmado que não tem: ❌. Tem, mas não fala de cookies: ⚠️.", "base": "Guia ANPD", "dica": "Política de cookies em documento separado também vale. Se não há documento aqui, confira no site antes de marcar ❌.", "termos": []},
+   {"id": "D2", "pergunta": "A política está em português?", "regra": "Só em outro idioma: ❌.", "base": "Guia ANPD", "dica": "", "termos": []},
+   {"id": "D3", "pergunta": "Ela diz para que os cookies são usados, de forma específica?", "regra": "Ausente: ❌. Genérica, como \"melhorar sua experiência\": ❌ ou ⚠️.", "base": "LGPD, art. 9º, I", "dica": "Vale falar dos cookies, não só dos dados em geral.", "termos": ["finalidade", "cookie", "experiência", "objetivo"]},
+   {"id": "D4", "pergunta": "Ela informa por quanto tempo os dados ou cookies ficam guardados?", "regra": "Ausente: ❌.", "base": "LGPD, art. 9º, II", "dica": "", "termos": ["prazo", "retenção", "período", "armazenad", "durante", "expira", "validade", " dias", " meses"]},
+   {"id": "D5", "pergunta": "Ela informa o compartilhamento com terceiros e diz quem são?", "regra": "Ausente, havendo terceiros na coleta: ❌.", "base": "LGPD, art. 9º, V", "dica": "Compare com a lista de terceiros abaixo.", "termos": ["terceiro", "compartilh", "google", "youtube", "parceir", "analytics"], "mostrar": "terceiros"},
+   {"id": "D6", "pergunta": "Ela identifica o controlador e o contato do encarregado?", "regra": "Ausente: ❌.", "base": "LGPD, arts. 9º, III e IV, e 41, § 1º", "dica": "", "termos": ["encarregad", "controlador", "dpo", "@"]},
+   {"id": "D7", "pergunta": "Ela explica os direitos da pessoa e como exercê-los?", "regra": "Ausente: ❌.", "base": "LGPD, art. 18", "dica": "", "termos": ["direito", "titular", "solicit", "revog", "ouvidoria"]},
+   {"id": "D8", "pergunta": "Ela explica como bloquear cookies pelo navegador?", "regra": "Ausente: ⚠️. É complementar, não substitui o banner.", "base": "Guia ANPD", "dica": "", "termos": ["navegador", "bloque", "desativ", "configura", "chrome", "firefox"]},
+   {"id": "D9", "pergunta": "Os cookies coletados aparecem na política?", "regra": "Cookie coletado que não aparece: ⚠️.", "base": "Guia ANPD", "dica": "Compare com a lista abaixo, feita na coleta.", "termos": ["_ga", "cookie"], "mostrar": "cookies"},
+   {"id": "E1", "pergunta": "Ela declara a base legal dos cookies não necessários?", "regra": "Legítimo interesse para medição agregada, sem perfil e com oposição: ✅. Legítimo interesse para publicidade: ❌. Não declara: ❌. Site sem indício de cookies não necessários: ➖.", "base": "Guia ANPD; LGPD, art. 23, I", "dica": "", "termos": ["base legal", "legítimo interesse", "consentimento", "hipótese", "art. 7", "interesse público"]}
+  ]},
+  {"id": "banner", "nome": "Banner", "quesitos": [
+   {"id": "B1", "pergunta": "Existe banner ou aviso de cookies?", "regra": "Não existe, havendo cookies não necessários: ❌. Não existe e só há necessários: ✅.", "base": "Guia ANPD", "dica": "Use a captura. Se não houver banner, marque ➖ nos próximos. Sem \"Rejeitar\", marque ➖ em B3, C1 e C2; sem \"Configurar\", em B5, B6 e B7.", "mostrar": "cookies"},
+   {"id": "B0", "pergunta": "Que tipo de escolha ele dá?", "regra": "Só descreve. Escreva na observação: sem opção, só aceitar, aceitar/rejeitar, por categoria, controle deslizante ou controle total.", "base": "Martínez et al., 2022", "dica": "Marque ✅ quando terminar a descrição."},
+   {"id": "B2", "pergunta": "Dá para rejeitar logo no primeiro nível?", "regra": "Só \"aceitar\", \"concordo\" ou \"ok\": ❌.", "base": "Guia ANPD", "dica": ""},
+   {"id": "B3", "pergunta": "Rejeitar tem o mesmo destaque que aceitar?", "regra": "Dois botões iguais: ✅. Cor destaca o aceitar, ou rejeitar sem cara de botão, mas visível e clicável ao lado: ⚠️. Ilegível, bem menor, longe ou perdido no texto: ❌.", "base": "Guia ANPD", "dica": "Compare tamanho, cor e posição."},
+   {"id": "B4", "pergunta": "Há um segundo nível, para configurar?", "regra": "Não existe: ❌.", "base": "Guia ANPD", "dica": ""},
+   {"id": "B11", "pergunta": "O texto evita tratar a navegação como consentimento?", "regra": "\"Ao continuar navegando, você concorda\": ❌.", "base": "LGPD, art. 5º, XII", "dica": ""},
+   {"id": "B5", "pergunta": "No segundo nível, as categorias são descritas por finalidade?", "regra": "Sem categorias ou com descrição vaga: ❌ ou ⚠️.", "base": "Guia ANPD", "dica": "Abra o site em janela de visitante e clique em configurar."},
+   {"id": "B6", "pergunta": "Dá para escolher por finalidade?", "regra": "Tudo ou nada: ⚠️.", "base": "Guia ANPD", "dica": ""},
+   {"id": "B7", "pergunta": "As categorias não necessárias vêm desmarcadas?", "regra": "Pré-marcadas: ❌.", "base": "Guia ANPD", "dica": ""},
+   {"id": "B8", "pergunta": "Dá para usar o site sem aceitar tudo?", "regra": "Conteúdo bloqueado até aceitar: ❌.", "base": "Guia ANPD", "dica": ""},
+   {"id": "B9", "pergunta": "Depois de escolher, há um jeito fácil e permanente de mudar a escolha?", "regra": "Não existe: ❌.", "base": "Guia ANPD", "dica": "Procure um ícone ou link no rodapé."},
+   {"id": "B10", "pergunta": "A lista de opções é curta o bastante para não cansar?", "regra": "Cansativa: ⚠️. Critério subjetivo.", "base": "Guia ANPD", "dica": "Sugeri cortar este item. Você decide."},
+   {"id": "C1", "pergunta": "Depois de rejeitar, os cookies não necessários somem?", "regra": "Continuam ou aparecem novos: ❌.", "base": "Guia ANPD", "dica": "Rejeite, recarregue a página e veja F12 > Application > Cookies.", "mostrar": "cookies"},
+   {"id": "C2", "pergunta": "Depois de rejeitar, o site para de chamar rastreadores?", "regra": "Continua enviando dados: ❌. Só carrega o script, sem envio visto: ⚠️.", "base": "Guia ANPD", "dica": "Rejeite, abra F12 > Network, recarregue e procure nomes como google-analytics ou clarity.", "mostrar": "terceiros"}
+  ]}
+ ]
+}

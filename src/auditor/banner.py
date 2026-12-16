@@ -23,6 +23,13 @@ TAMANHO_MAXIMO = 3000
 TAMANHO_MAXIMO_BOTAO = 60
 
 SELETOR_BOTOES = "button, a, [role=button], input[type=button], input[type=submit]"
+# Alguns sites fazem o botão com um bloco comum, reconhecível só pela classe
+# ou pelo cursor de clique.
+SELETOR_BOTOES_IMPROVISADOS = ", ".join(
+    f"{tag}[{marca}]"
+    for tag in ("div", "span")
+    for marca in ("class*=btn", "class*=button", "class*=botao", 'style*="cursor: pointer"')
+)
 MARCA_DE_BANNER = re.compile(r"cookie|consent|lgpd|gdpr", re.I)
 FALA_DE_COOKIES = re.compile(r"\bcookies?\b")
 CONSENTIMENTO_TACITO = re.compile(
@@ -117,7 +124,7 @@ def _plataformas(pagina: BeautifulSoup) -> tuple[str, ...]:
 
 def _blocos_com_botao(pagina: BeautifulSoup) -> list[Tag]:
     blocos = []
-    for botao in pagina.select(SELETOR_BOTOES):
+    for botao in _botoes(pagina):
         if classificar_botao(_texto_do_botao(botao)) is None:
             continue
         for pai in _ancestrais(botao):
@@ -137,6 +144,16 @@ def _blocos_sem_botao(pagina: BeautifulSoup) -> list[Tag]:
         and len(t.get_text()) <= TAMANHO_MAXIMO
         and _fala_de_cookies(t)
     ]
+
+
+def _botoes(tag: Tag) -> list[Tag]:
+    # O bloco que só agrupa botões também costuma ter "btn" na classe: fica o de dentro.
+    todos = f"{SELETOR_BOTOES}, {SELETOR_BOTOES_IMPROVISADOS}"
+    improvisados = [
+        t for t in tag.select(SELETOR_BOTOES_IMPROVISADOS)
+        if not t.select_one(todos) and not t.find_parent(["button", "a"])
+    ]
+    return tag.select(SELETOR_BOTOES) + improvisados
 
 
 def _ancestrais(tag: Tag):
@@ -172,7 +189,7 @@ def _fala_de_cookies(tag: Tag) -> bool:
 
 def _ler_banner(bloco: Tag) -> Banner:
     botoes = []
-    for tag in bloco.select(SELETOR_BOTOES):
+    for tag in _botoes(bloco):
         texto = " ".join(_texto_do_botao(tag).split())
         acao = classificar_botao(texto)
         if acao and not _escondido(tag):
@@ -194,9 +211,16 @@ def _texto_do_botao(tag: Tag) -> str:
 def _escondido(tag: Tag) -> bool:
     for t in (tag, *tag.parents):
         estilo = re.sub(r"\s", "", (t.get("style") or "").lower()) if t.attrs else ""
-        if t.attrs and t.has_attr("hidden") or "display:none" in estilo or "visibility:hidden" in estilo:
+        if t.attrs and t.has_attr("hidden") or "display:none" in estilo or (
+            "visibility:hidden" in estilo and not _entrando_na_tela(estilo)
+        ):
             return True
     return False
+
+
+def _entrando_na_tela(estilo: str) -> bool:
+    """Banner fixo que desliza para dentro: o código pode ter sido salvo no meio da animação."""
+    return all(x in estilo for x in ("position:fixed", "transform:translate", "transition:"))
 
 
 def _procurar(padrao: re.Pattern, texto: str) -> str | None:

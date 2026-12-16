@@ -17,6 +17,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest==9.2.0"]
+# Só para o robô e para salvar as políticas (auditor.robo e auditor.politicas).
+robo = ["playwright==1.66.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

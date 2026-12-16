@@ -1,5 +1,5 @@
 {
- "versao": "0.1",
+ "versao": "0.2",
  "observacao": "Lista inicial, a revisar. Um domínio vale também para seus subdomínios.",
  "publicidade": {
   "dominios": ["doubleclick.net", "googlesyndication.com", "googleadservices.com", "adnxs.com", "criteo.com", "criteo.net", "taboola.com", "outbrain.com", "bat.bing.com"],
@@ -10,8 +10,9 @@
   "caminhos": []
  },
  "analitico_que_alimenta_publicidade": {
-  "observacao": "Recursos do Google Analytics ligados a públicos de anúncios (item A3).",
+  "observacao": "Recursos do Google Analytics ligados a públicos de anúncios e cookie que a Microsoft declara usar também em publicidade, quando vem com o Clarity (item A3).",
   "dominios": ["stats.g.doubleclick.net"],
-  "caminhos": ["/ads/ga-audiences"]
+  "caminhos": ["/ads/ga-audiences"],
+  "cookies": [{"nome": "MUID", "com_o_servico": "clarity.ms"}]
  }
 }

@@ -2,7 +2,7 @@
 
 python -m auditor avaliar caminho/para/inspection.json [--saida resultados/cidade.json] [--relatorio cidade.html] [--rascunho pasta]
 python -m auditor coletar amostra.csv --cookie-db cookie-db-pt.json [--executar --local "..."]
-python -m auditor agregar resultados/coleta [--amostra amostra.csv] [--registro saida/registro.jsonl] [--saida pasta]
+python -m auditor agregar resultados/coleta [--amostra amostra.csv] [--registro saida/registro.jsonl] [--correcoes correcoes.json] [--saida pasta]
 """
 
 import argparse
@@ -15,6 +15,7 @@ from .banner import Deteccao, detectar_banner
 from .coletor import (
     ErroDeColeta, Status, coletar_site, ler_amostra, localizar_wec, pendentes, versao_da_base,
 )
+from .correcoes import aplicar_correcoes, ler_correcoes
 from .leitor import aplicar_base, ErroDeLeitura, ler_inspecao
 from .normalizador import normalizar
 from .rascunho import RascunhoIndisponivel, gravar_rascunhos
@@ -62,6 +63,7 @@ def main() -> int:
     p.add_argument("pasta", type=Path, help="pasta com os JSONs gravados por \"avaliar --saida\"")
     p.add_argument("--amostra", type=Path, help="amostra.csv, para contar os sites excluídos e os que faltam")
     p.add_argument("--registro", type=Path, help="registro.jsonl da coleta, para contar falhas e bloqueios")
+    p.add_argument("--correcoes", type=Path, help="JSON com as correções feitas à mão nos itens do banner")
     p.add_argument("--saida", type=Path, help="onde gravar (padrão: subpasta \"agregado\" da pasta dos JSONs)")
     p.set_defaults(funcao=juntar)
 
@@ -98,7 +100,7 @@ def avaliar(args: argparse.Namespace) -> int:
         gravar_rascunhos(dados, args.rascunho)
 
     if coleta.incompleta:
-        print(f"⚠️ Página incompleta: {coleta.carga.com_erro} de {coleta.carga.total} scripts e estilos indisponíveis.")
+        print(f"⚠️ Página incompleta: {coleta.carga.motivo}")
     print("Site:", ", ".join(resultado.dominios_do_site))
     print("Cookies:", ", ".join(f"{n} {s}" for s, n in dados["cookies_por_situacao"].items()))
     for i in itens:
@@ -146,15 +148,20 @@ def coletar(args: argparse.Namespace) -> int:
 
 
 def juntar(args: argparse.Namespace) -> int:
+    resultados = ler_resultados(args.pasta)
+    correcoes = ler_correcoes(args.correcoes) if args.correcoes else []
     agregado = agregar(
-        ler_resultados(args.pasta),
+        aplicar_correcoes(resultados, correcoes),
         ler_amostra(args.amostra) if args.amostra else None,
         ler_registro(args.registro) if args.registro else None,
+        corrigidos_a_mao=len(correcoes),
     )
     arquivos = gravar_agregado(agregado, args.saida or args.pasta / "agregado")
     for aviso in agregado.avisos:
         print(f"⚠️ {aviso}")
     print(f"Sites: {agregado.total}, {agregado.validos} com coleta válida.")
+    if correcoes:
+        print(f"Correções feitas à mão: {len(correcoes)} site(s).")
     print("Nenhum nome ou domínio da amostra na saída. Arquivos:")
     for arquivo in arquivos:
         print(f"  {arquivo}")

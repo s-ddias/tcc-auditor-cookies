@@ -153,7 +153,9 @@ def _a2(cookies: list[Cookie], r: Resultado, sinais: dict, com_base: bool) -> It
 def _a3(cookies: list[Cookie], r: Resultado, sinais: dict, com_base: bool) -> Item:
     # O _ga fica no domínio do site, mas é criado por terceiro: vale a origem.
     analiticos = [c for c in cookies if c.categoria == DESEMPENHO and _de_terceiro(c)]
-    publicitarios = _enderecos_com_sinal(r, sinais["analitico_que_alimenta_publicidade"])
+    sinal = sinais["analitico_que_alimenta_publicidade"]
+    cookies_de_anuncio = [c for c in cookies if _cookie_com_sinal(c, cookies, r, sinal["cookies"])]
+    publicitarios = _enderecos_com_sinal(r, sinal) + _nomes(cookies_de_anuncio)
     medicao = [x for x in r.rastreadores if not x.proprio and not _tem_sinal(x.url, sinais["publicidade"])
                and not _tem_sinal(x.url, sinais["redes_sociais"])]
     if publicitarios:
@@ -241,6 +243,19 @@ def _enderecos_com_sinal(r: Resultado, sinal: dict) -> tuple[str, ...]:
     ja_citados = {urlsplit(x.url).hostname for x in rastreadores}
     hosts = [h for h in r.hosts_de_terceiros if h not in ja_citados and _tem_sinal(f"https://{h}/", sinal)]
     return _enderecos(rastreadores) + tuple(hosts)
+
+
+def _cookie_com_sinal(c: Cookie, cookies: list[Cookie], r: Resultado, sinais: list[dict]) -> bool:
+    """O cookie só conta junto com o serviço: sozinho, pode vir de outro recurso da empresa."""
+    hosts = {
+        *r.hosts_de_terceiros,
+        *(urlsplit(x.url).hostname or "" for x in r.rastreadores),
+        *(x.dominio for x in cookies),
+    }
+    return any(
+        c.nome == s["nome"] and any(h == s["com_o_servico"] or h.endswith(f".{s['com_o_servico']}") for h in hosts)
+        for s in sinais
+    )
 
 
 def _tem_sinal(url: str, sinal: dict) -> bool:

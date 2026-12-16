@@ -260,3 +260,39 @@ def test_sem_pagina_salva_nada_e_avaliado():
 def test_aceitar_opcionais_nao_e_salvar_opcoes():
     assert classificar_botao("Aceitar opcionais") == Acao.ACEITAR
     assert classificar_botao("Confirmar opções") == Acao.SALVAR
+
+
+# Casos da primeira rodada de coleta
+
+
+def test_botao_feito_com_div():
+    d = detectar("""
+    <div id="lgpd"><div>Nosso site usa cookies. Ao continuar você concorda com a Política.</div>
+     <div class="cont_btn"><div class="btn_fechar">ACEITAR</div><div class="btn_abrir">PERSONALIZAR</div></div>
+    </div>""")
+    assert [(b.texto, b.acao) for b in d.banner.botoes] == [
+        ("ACEITAR", Acao.ACEITAR), ("PERSONALIZAR", Acao.CONFIGURAR),
+    ]
+
+
+def test_botao_reconhecido_pelo_cursor():
+    d = detectar('<div id="cookies">Usamos cookies.<div style="cursor: pointer;">Eu concordo</div></div>')
+    assert [b.acao for b in d.banner.botoes] == [Acao.ACEITAR]
+
+
+def test_div_dentro_de_botao_nao_conta_duas_vezes():
+    d = detectar('<div id="cookies">Usamos cookies.<button><span class="btn-texto">Aceitar</span></button></div>')
+    assert len(d.banner.botoes) == 1
+
+
+@pytest.mark.parametrize(
+    ("estilo", "visivel"),
+    [
+        ("position: fixed; visibility: hidden; transform: translateY(100%); transition: 500ms", True),
+        ("position: fixed; visibility: hidden", False),
+        ("display: none; position: fixed; transform: translateY(100%); transition: 500ms", False),
+    ],
+)
+def test_banner_no_meio_da_animacao_conta_como_visivel(estilo, visivel):
+    d = detectar(f'<div class="lgpd" style="{estilo}">Usamos cookies. <button>Ciente</button></div>')
+    assert (d.banner is not None) == visivel

@@ -41,7 +41,7 @@ Também procura o **banner** no `source.html` que o WEC salva na mesma pasta:
 | B4 | Se há opção de configurar |
 | B11 | Se o texto trata a navegação como consentimento ("ao continuar navegando, você concorda") |
 
-O bloco B é só sugestão: uma pessoa precisa confirmar na captura de tela. O detector não enxerga banners dentro de iframe ou shadow DOM, nem percebe elementos escondidos por folha de estilo.
+O bloco B é só sugestão: uma pessoa precisa confirmar na captura de tela. O detector não enxerga banners dentro de iframe ou shadow DOM, nem percebe elementos escondidos por folha de estilo. Se o banner só entra no código depois de a página ser salva, ele também não é visto.
 
 ## Instalar (Windows, PowerShell)
 
@@ -110,7 +110,7 @@ Para coletar (use `--limite 3` para começar com poucos, ou `--municipio Nome` p
 | `bloqueado_robots` | O `robots.txt` proíbe: não usar na amostra |
 | `robots_nao_conferido` | Não deu para ler o `robots.txt`: não usar |
 | `pagina_com_erro` | A página respondeu com erro ou bloqueio (ex.: 403) |
-| `pagina_incompleta` | O servidor recusou mais de 5% dos scripts e estilos (erro 429 ou 5xx): repetir mais tarde |
+| `pagina_incompleta` | O servidor recusou mais de 5% dos scripts e estilos (erro 429 ou 5xx) ou uma das aberturas da página (ex.: 403): repetir mais tarde |
 | `falha` | O WEC não terminou (ex.: tempo esgotado) |
 
 ## Juntar os resultados da amostra
@@ -125,6 +125,8 @@ Grava em `resultados\coleta\agregado` (ou na pasta de `--saida`) uma página HTM
 
 - Só entram nas porcentagens os sites com coleta válida. Se o registro e o JSON discordam, vale o mais restritivo.
 - Em cada item, o que não foi verificado sai do total. Os itens B2 a B4 e B11 contam só os sites com banner.
+- Ficam fora da conta dos itens de consentimento os sites sem indício de cookies não necessários, salvo se o banner oferece recusar ou configurar.
+- Com `--correcoes correcoes.json`, o programa aplica correções feitas à mão nos itens do banner, com motivo, autor e data. Os JSONs dos sites não mudam. O formato está em `src/auditor/correcoes.py`.
 - Não há linha por site, nome de cookie nem trecho de banner. Uma empresa só aparece se estiver no catálogo e em 3 sites ou mais.
 - Antes de gravar, o programa procura nomes e domínios da amostra na saída. Se achar, não grava nada.
 

@@ -109,6 +109,20 @@ def test_itens_do_banner_contam_so_sites_com_banner():
     assert a.presenca_do_banner["sem banner, com não necessários ativos"] == 1
 
 
+def test_site_sem_cookie_nao_necessario_sai_da_conta_do_consentimento():
+    so_aceitar = {"B2": "atencao", "B4": "atencao"}
+    a = agregar([
+        site("alfalandia", **so_aceitar),  # só necessários: sai
+        site("betania", B2="conforme", B4="atencao"),  # oferece recusar: fica
+        site("gamopolis", A3="atencao", **so_aceitar),  # há medição: fica
+        site("deltinha", A3="nao_verificado", **so_aceitar),  # não dá para saber: fica
+        site("epsilonia", forma=None, B2="nao_verificado", B4="nao_verificado"),  # sem banner e só necessários
+    ])
+    assert (a.validos, a.com_banner, a.banners_na_conta, a.sem_consentimento) == (5, 4, 3, 2)
+    assert sum(a.itens_b["B2"].values()) == sum(a.formas.values()) == 3
+    assert sum(a.itens_a["A1"].values()) == 5
+
+
 def test_pagina_sem_codigo_salvo_nao_conta_como_sem_banner():
     r = site("alfalandia", B1="nao_verificado") | {"banner": None}
     assert agregar([r]).presenca_do_banner["não verificado"] == 1

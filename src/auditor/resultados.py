@@ -44,7 +44,11 @@ class Quadro:
 def montar_quadros(a: Agregado) -> list[Quadro]:
     a_coletar = a.total - a.situacoes.get(EXCLUIDO, 0) - a.situacoes.get(Status.BLOQUEADO_ROBOTS, 0)
     dos_validos = f"Base: {a.validos} site(s) com coleta válida."
-    do_banner = f"Base: {a.com_banner} site(s) com banner encontrado. {CONFERIR}"
+    fora = a.com_banner - a.banners_na_conta
+    do_banner = (
+        f"Base: {a.banners_na_conta} site(s) com banner encontrado"
+        + (f", sem contar {fora} sem indício de cookies não necessários" if fora else "") + f". {CONFERIR}"
+    )
     return [
         _simples("1-amostra", "Da amostra aos sites analisados",
                  "Só os sites com coleta válida entram nas porcentagens seguintes.",
@@ -64,10 +68,10 @@ def montar_quadros(a: Agregado) -> list[Quadro]:
         _empresas(a, dos_validos),
         _simples("6-banner", "Presença de banner (B1)", f"{dos_validos} {CONFERIR}",
                  a.presenca_do_banner, a.validos),
-        _simples("7-forma", "Forma de consentimento (B0)", do_banner, a.formas, a.com_banner),
+        _simples("7-forma", "Forma de consentimento (B0)", do_banner, a.formas, a.banners_na_conta),
         _empilhado("8-itens-do-banner", "Como o banner pede a escolha (B2 a B4 e B11)",
                    f"{do_banner} Número de sites em cada resultado.",
-                   {f"{i}. {TITULOS[i]}": a.itens_b[i] for i in ITENS_B}, a.com_banner),
+                   {f"{i}. {TITULOS[i]}": a.itens_b[i] for i in ITENS_B}, a.banners_na_conta),
     ]
 
 
@@ -104,6 +108,11 @@ def montar_pagina(a: Agregado, quadros: list[Quadro]) -> str:
                 [(SITUACOES[s], str(a.situacoes[s])) for s in SITUACOES if a.situacoes.get(s)]),
         "<ul><li>Sites excluídos, com falha ou com página incompleta ficam fora das porcentagens.</li>"
         "<li>Em cada item, o que não foi verificado sai do total daquele item.</li>"
+        + (f"<li>{a.corrigidos_a_mao} site(s) com correção feita à mão nos itens do banner, depois de conferir a "
+           "captura de tela.</li>" if a.corrigidos_a_mao else "")
+        + f"<li>{a.sem_consentimento} site(s) sem indício de cookies não necessários na página inicial, antes de "
+        "qualquer clique, ficam fora da conta dos itens de consentimento (B0, B2 a B4 e B11). Se o banner oferece "
+        "recusar ou configurar, o site continua na conta.</li>"
         f"<li>Uma empresa só aparece pelo nome se estiver em {MINIMO_DE_SITES} sites ou mais.</li></ul>",
         "<details><summary>Versões usadas</summary><ul>"
         + "".join(f"<li>{escape(k.replace('_', ' '))}: {escape(', '.join(v))}</li>" for k, v in a.versoes.items())

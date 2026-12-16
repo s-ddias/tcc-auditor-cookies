@@ -129,7 +129,10 @@ def _alertas(dados: dict) -> str:
         alertas.append("A página não carregou. Nada foi avaliado: repita a coleta.")
     if coleta["pagina_incompleta"]:
         alertas.append(
-            "A página carregou incompleta. Os problemas achados valem, mas pode haver outros: repita a coleta."
+            "O site recusou uma das aberturas da página. O resultado pode misturar a página real com a de "
+            "bloqueio: repita a coleta."
+            if (coleta["scripts_e_estilos"] or {}).get("pagina_recusada")
+            else "A página carregou incompleta. Os problemas achados valem, mas pode haver outros: repita a coleta."
         )
     if not coleta["usou_base_de_cookies"]:
         alertas.append("A coleta foi feita sem a base de cookies, e parte dos itens ficou sem verificar.")

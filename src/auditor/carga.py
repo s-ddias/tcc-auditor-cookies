@@ -21,14 +21,22 @@ class Carga:
 
     total: int
     com_erro: int
+    # Uma das aberturas da página foi negada (ex.: 403 de um serviço contra robôs).
+    pagina_recusada: bool = False
 
     @property
     def incompleta(self) -> bool:
-        return self.total > 0 and self.com_erro / self.total > LIMITE
+        return self.pagina_recusada or (self.total > 0 and self.com_erro / self.total > LIMITE)
+
+    @property
+    def motivo(self) -> str:
+        if self.pagina_recusada:
+            return "O site recusou uma das aberturas da página (bloqueio ou erro)."
+        return f"{self.com_erro} de {self.total} scripts e estilos indisponíveis."
 
 
-def ler_carga(har: Path) -> Carga | None:
-    """None: não há registro de rede para conferir."""
+def ler_carga(har: Path, paginas: tuple[str, ...] = ()) -> Carga | None:
+    """paginas: endereços da página inicial. None: não há registro de rede para conferir."""
     if not har.exists():
         return None
     entradas = json.loads(har.read_text(encoding="utf-8"))["log"]["entries"]
@@ -40,4 +48,10 @@ def ler_carga(har: Path) -> Carga | None:
     }
     # 404 é arquivo que não existe, um defeito do próprio site. Aqui interessa
     # o servidor que recusou: excesso de pedidos (429) ou indisponível (5xx).
-    return Carga(len(ultima), sum(s == 429 or s >= 500 for s in ultima.values()))
+    # Na página em si, qualquer recusa conta: o WEC a abre mais de uma vez, e os
+    # cookies, o código e a captura podem vir de aberturas diferentes.
+    enderecos = {p.rstrip("/") for p in paginas}
+    recusada = any(
+        e["response"]["status"] >= 400 for e in entradas if e["request"]["url"].rstrip("/") in enderecos
+    )
+    return Carga(len(ultima), sum(s == 429 or s >= 500 for s in ultima.values()), recusada)

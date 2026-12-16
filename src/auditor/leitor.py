@@ -90,7 +90,9 @@ def ler_inspecao(caminho: str | Path) -> Coleta:
         ),
         paginas_com_falha=len(dados.get("failed_pages") or []),
         usou_base_de_cookies="--cookie-db" in (script.get("cmd_args") or ""),
-        carga=ler_carga(Path(caminho).with_name("requests.har")),
+        carga=ler_carga(
+            Path(caminho).with_name("requests.har"), (dados["targetUrl"], dados["destinationUri"])
+        ),
     )
 
 

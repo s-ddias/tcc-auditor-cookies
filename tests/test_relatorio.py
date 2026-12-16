@@ -64,6 +64,7 @@ def test_texto_do_site_nao_vira_codigo():
     ("mudancas", "alerta"),
     [
         ({"carga": Carga(100, 27)}, "carregou incompleta"),
+        ({"carga": Carga(100, 0, pagina_recusada=True)}, "recusou uma das aberturas"),
         ({"paginas_com_falha": 1}, "não carregou"),
         ({"usou_base_de_cookies": False}, "sem a base de cookies"),
     ],

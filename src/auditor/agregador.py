@@ -63,6 +63,8 @@ class Agregado:
     situacoes: dict[str, int]
     itens_a: dict[str, dict[str, int]]
     com_banner: int
+    sem_consentimento: int  # sites sem indício de cookies que precisem de consentimento
+    banners_na_conta: int  # com banner, menos os de cima
     presenca_do_banner: dict[str, int]
     formas: dict[str, int]
     itens_b: dict[str, dict[str, int]]
@@ -76,6 +78,7 @@ class Agregado:
     sites_com_terceiro_fora_do_catalogo: int
     versoes: dict[str, tuple[str, ...]]
     avisos: tuple[str, ...] = ()
+    corrigidos_a_mao: int = 0  # sites com correção manual (ver correcoes.py)
     proibidos: frozenset[str] = field(default=frozenset(), repr=False)  # nunca vai para a saída
 
 
@@ -109,7 +112,10 @@ def ler_registro(caminho: Path) -> list[dict]:
 
 
 def agregar(
-    resultados: list[dict], amostra: list[Site] | None = None, registro: list[dict] | None = None
+    resultados: list[dict],
+    amostra: list[Site] | None = None,
+    registro: list[dict] | None = None,
+    corrigidos_a_mao: int = 0,
 ) -> Agregado:
     por_site = _por_dominio(resultados, lambda r: r["site"]["url_inicial"], "JSON")
     tentativas = _por_dominio(registro or [], lambda r: r["url"], "registro")
@@ -131,6 +137,7 @@ def agregar(
             validos.append(por_site[dominio])
 
     com_banner = [r for r in validos if (r["banner"] or {}).get("encontrado")]
+    na_conta = [r for r in com_banner if not _dispensa_consentimento(r)]
     cookies = [c for r in validos for c in _gravados(r)]
     quantos_terceiros = [len(_terceiros(r)) for r in validos]
     empresas, omitidas = _empresas(validos)
@@ -141,9 +148,11 @@ def agregar(
         situacoes=dict(situacoes),
         itens_a={i: _conclusoes(validos, i) for i in ITENS_A},
         com_banner=len(com_banner),
+        sem_consentimento=sum(map(_dispensa_consentimento, validos)),
+        banners_na_conta=len(na_conta),
         presenca_do_banner=_presenca_do_banner(validos),
-        formas=_contar((r["banner"]["forma"] for r in com_banner), FORMAS),
-        itens_b={i: _conclusoes(com_banner, i) for i in ITENS_B},
+        formas=_contar((r["banner"]["forma"] for r in na_conta), FORMAS),
+        itens_b={i: _conclusoes(na_conta, i) for i in ITENS_B},
         cookies=len(cookies),
         validades=_contar(
             map(_faixa_de_validade, cookies),
@@ -162,6 +171,7 @@ def agregar(
         ),
         versoes=versoes,
         avisos=_avisos(validos, situacoes, versoes, amostra, registro),
+        corrigidos_a_mao=corrigidos_a_mao,
         proibidos=_proibidos(resultados, amostra or [], registro or []),
     )
 
@@ -206,6 +216,18 @@ def _conclusoes(resultados: list[dict], id_: str) -> dict[str, int]:
         (_item(r, id_)["conclusao"] for r in resultados),
         (Conclusao.NAO_CONFORME, Conclusao.ATENCAO, Conclusao.CONFORME, Conclusao.NAO_VERIFICADO),
     )
+
+
+def _dispensa_consentimento(r: dict) -> bool:
+    """Decisão de 15/12/2026: sem cookie não necessário, o site sai da conta dos itens de consentimento.
+
+    Um banner com "Recusar" ou "Configurar" indica cookies opcionais, que talvez só
+    apareçam depois do aceite: nesse caso, o site continua na conta.
+    """
+    if any(_item(r, i)["conclusao"] != Conclusao.CONFORME for i in ("A1", "A2", "A3", "A4")):
+        return False
+    tem_banner = (r["banner"] or {}).get("encontrado")
+    return not (tem_banner and any(_item(r, i)["conclusao"] == Conclusao.CONFORME for i in ("B2", "B4")))
 
 
 def _presenca_do_banner(resultados: list[dict]) -> dict[str, int]:

@@ -168,7 +168,7 @@ def coletar_site(site: Site, saida: Path, wec: Path, base: Path, local: str) -> 
     if coleta.incompleta:
         return registro(
             Status.PAGINA_INCOMPLETA,
-            f"{coleta.carga.com_erro} de {coleta.carga.total} scripts e estilos indisponíveis. Repetir mais tarde.",
+            f"{coleta.carga.motivo} Repetir mais tarde.",
             detalhe_robots, **extras,
         )
     return registro(Status.COLETADO, "", detalhe_robots, **extras)

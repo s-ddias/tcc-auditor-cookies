@@ -94,6 +94,27 @@ def test_analytics_com_publicidade_e_nao_conforme(sinal):
     assert itens["A2"].conclusao == Conclusao.NAO_CONFORME
 
 
+@pytest.mark.parametrize(
+    ("com_clarity", "nome", "esperado"),
+    [
+        (True, "MUID", Conclusao.NAO_CONFORME),
+        (True, "CLID", Conclusao.ATENCAO),  # Clarity sem o cookie de publicidade
+        (False, "MUID", Conclusao.ATENCAO),  # MUID de outro recurso da Microsoft
+    ],
+)
+def test_clarity_com_muid_e_nao_conforme(com_clarity, nome, esperado):
+    categoria = "publicidade" if nome == "MUID" else "desempenho"
+    itens = avaliar(
+        coleta(
+            cookie("desempenho", origem=GTAG, via_script=True),
+            cookie(categoria, "bing.com", "https://c.bing.com/c.gif", nome=nome),
+            hosts_contatados=("www.clarity.ms",) if com_clarity else (),
+        )
+    )
+    assert itens["A3"].conclusao == esperado
+    assert ("MUID (bing.com)" in itens["A3"].evidencias) == (esperado == Conclusao.NAO_CONFORME)
+
+
 def test_anuncio_sem_relacao_com_o_analytics_nao_muda_o_a3():
     itens = avaliar(
         coleta(
@@ -188,6 +209,19 @@ def test_ler_carga_usa_a_ultima_resposta_e_ignora_404(tmp_path):
     assert ler_carga(har) == Carga(total=3, com_erro=1)
     assert ler_carga(har).incompleta
     assert ler_carga(tmp_path / "nao-existe.har") is None
+
+
+@pytest.mark.parametrize(
+    ("status", "recusada"), [((200, 200), False), ((200, 403), True), ((307, 200), False), ((503, 200), True)]
+)
+def test_abertura_da_pagina_recusada(tmp_path, status, recusada):
+    har = tmp_path / "requests.har"
+    entradas = [{"request": {"url": SITE}, "response": {"status": s}} for s in status]
+    entradas.append({"request": {"url": "https://outro.com/"}, "response": {"status": 403}})  # não é a página
+    har.write_text(json.dumps({"log": {"entries": entradas}}), encoding="utf-8")
+    carga = ler_carga(har, (SITE.rstrip("/"),))
+    assert (carga.pagina_recusada, carga.incompleta) == (recusada, recusada)
+    assert ("recusou" in carga.motivo) == recusada
 
 
 @pytest.mark.parametrize(("com_erro", "incompleta"), [(0, False), (5, False), (6, True)])

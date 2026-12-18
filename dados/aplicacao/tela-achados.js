@@ -9,7 +9,7 @@ const RESULTADO = {
 const DADO_PESSOAL = { sim: "Sim", provavel: "Provável", depende: "Depende", pouco: "Pouco provável", sem_pista: "Não sabemos" };
 const FOTO = {
   "1-antes": "A página ao abrir", "2-configurar": "Depois de clicar em configurar",
-  "3-recusado": "Depois de clicar em rejeitar", "4-recarregado": "A página aberta de novo, depois de rejeitar",
+  "3-recusado": "Depois de recusar", "4-recarregado": "A página aberta de novo, depois de recusar",
   "5-mudar": "Depois de clicar para mudar a escolha",
 };
 // As perguntas sobre o órgão, que a ferramenta tenta responder lendo o próprio site

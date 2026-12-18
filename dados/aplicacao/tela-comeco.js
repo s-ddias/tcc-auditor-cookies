@@ -33,7 +33,7 @@ export function telaComeco(app, tela) {
     el("div", { classe: "linha-do-endereco" }, endereco, analisar),
     el("p", { classe: "dica", id: "dica-endereco" },
       "A ferramenta abre essa página como um visitante e anota os cookies. Depois, testa o aviso de cookies: clica em “Configurar” e em “Rejeitar”, " +
-      "se houver. Nunca clica em “Aceitar”. Também lê as políticas publicadas no site. Leva de 1 a 2 minutos."),
+      "se houver. Sem “Rejeitar”, desliga o que é opcional e clica em “Salvar”. Nunca clica em “Aceitar”. Também lê as políticas publicadas no site. Leva de 1 a 2 minutos."),
     avisoDoEndereco);
 
   const continuar = app.trabalho && el("section", { classe: "opcao larga destaque" },

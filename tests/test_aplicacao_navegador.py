@@ -316,7 +316,8 @@ def test_lista_de_quesitos_e_dados_dos_cookies_aparecem(janela):
     j = janela()
     abrir_exemplo(j)
     texto = j.pg.inner_text("#conteudo")
-    assert "Lista de quesitos" in texto and "Olhar à mão" in texto and "É dado pessoal?" in texto
+    # Desde a questão 60, o exemplo (aviso só com "Aceitar") não tem quesito à mão: o B9 vem como "Analisar".
+    assert "Lista de quesitos" in texto and "Não se aplica" in texto and "É dado pessoal?" in texto
     assert j.pg.locator(".quadro .codigo").filter(has_text=re.compile(r"^\s*[A-E]\d+$")).count() == 31
 
 

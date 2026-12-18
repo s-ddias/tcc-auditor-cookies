@@ -43,6 +43,8 @@ TENTATIVAS_DE_MUDAR = 4
 SELETOR_RECOLHIDO = f"details > summary, [aria-expanded], {BOTOES}"
 ABRE_EXPLICACAO = re.compile(r"^\+$|^(ver|mostrar|exibir|saiba) (mais|detalhes)|^detalhes|^descricao|^mais informac"
                              r"|^\W*\d+ (servico|cookie|fornecedor|parceiro)s?\b|^(ver|mostrar|exibir) (os )?(servicos|cookies)")
+# Só na aplicação: no painel, o botão de salvar pode vir sem complemento. A regra da pesquisa pede "salvar preferências".
+SO_SALVAR = re.compile(r"^(salvar|confirmar|gravar|guardar)( e fechar| escolhas?| alteracoes| configuracoes)?$")
 # Para ver que a escolha voltou, e não um painel qualquer com interruptores (modo escuro, acessibilidade).
 TIPO_DE_COOKIE = re.compile(r"cookie|necessari|essencia|funciona|analit|estatistic|desempenho|marketing|publicidade|anuncio"
                             r"|personaliza|terceiros|rastreamento")
@@ -99,7 +101,8 @@ const preso = e => { for (let p = e; p && p !== document.body; p = pai(p))
   if (['fixed', 'sticky'].includes(getComputedStyle(p).position)) return true; return false; };
 return es.map(e => ({
   texto: (e.innerText || e.value || '').trim().replace(/\\s+/g, ' ').slice(0, 80),
-  nome: (e.getAttribute('aria-label') || e.title || e.querySelector('img')?.alt || '').trim().slice(0, 80),
+  nome: (e.getAttribute('aria-label') || e.title || e.getAttribute('data-tooltip') || e.getAttribute('data-original-title')
+    || e.querySelector('img')?.alt || '').trim().slice(0, 80),
   marcas: [e.id, e.getAttribute('class')].filter(Boolean).join(' ').slice(0, 200),
   href: e.getAttribute('href') || '', preso: preso(e), visivel: visivel(e),
   rodape: !!e.closest('footer, [id*=rodape i], [class*=rodape i], [id*=footer i], [class*=footer i]'),
@@ -299,15 +302,19 @@ def _b8(coberta: str) -> dict:
 
 def _depois_de_recusar(pagina, url: str, pasta: Path, f: Ferramentas, registro: dict) -> list[dict]:
     ids = ("B9", "C1", "C2")
-    if "botoes" in registro and str(Acao.RECUSAR) not in registro["botoes"]:
+    botoes = registro.get("botoes")
+    # Só na aplicação (questão 60, decidida pela Sabrina em 18/12/2026): sem "Rejeitar", recusa pelo painel de opções.
+    pelo_painel = (f.testes_da_aplicacao and botoes is not None and str(Acao.RECUSAR) not in botoes
+                   and str(Acao.CONFIGURAR) in botoes and "abriu_outra_pagina" not in registro)
+    if botoes is not None and str(Acao.RECUSAR) not in botoes and not pelo_painel:
         return _sem_resposta(ids, "Nenhum botão de recusar à vista (ver B2).")  # sem outra visita à toa
     _abrir(pagina, url, f)
     if registro.get("aviso") == RECARGA:
         _abrir(pagina, url, f)
     antes = _cookies(pagina, f)
-    texto = _clicar(pagina, Acao.RECUSAR)
+    texto = _recusar_pelo_painel(pagina, f, registro) if pelo_painel else _clicar(pagina, Acao.RECUSAR)
     if texto is None:
-        return _sem_resposta(ids, "Nenhum botão de recusar à vista (ver B2).")
+        return _sem_resposta(ids, registro.get("painel") or "Nenhum botão de recusar à vista (ver B2).")
     registro["cliques"].append(texto)
     f.esperar(pagina, min(f.espera_ms, 3_000))
     pagina.screenshot(path=pasta / "3-recusado.png")
@@ -322,10 +329,61 @@ def _depois_de_recusar(pagina, url: str, pasta: Path, f: Ferramentas, registro: 
     depois = _cookies(pagina, f)
     rastreadores, houve_envio = _rastreadores(pedidos, pagina.url, f)
     registro |= {"cookies_antes": antes, "cookies_depois": depois, "rastreadores_depois": rastreadores, "houve_envio": houve_envio}
-    if _achar(pagina, Acao.RECUSAR):
+    if str(Acao.ACEITAR) in _botoes_do_aviso(pagina) if pelo_painel else _achar(pagina, Acao.RECUSAR):
         return _sem_resposta(ids, "O banner voltou depois de recarregar: a recusa pode não ter sido guardada. Ver 4-recarregado.png.")
     b9 = _mudar_de_ideia(pagina, url, pasta, f, registro) if f.testes_da_aplicacao else _b9(pagina)
     return [b9, avaliar_c1(antes, depois, f.guarda_a_escolha), avaliar_c2(rastreadores, houve_envio)]
+
+
+def _recusar_pelo_painel(pagina, f: Ferramentas, registro: dict) -> str | None:
+    """Sem "Rejeitar" no aviso: abre o painel, desmarca o que não é necessário e salva. Nunca clica em "Aceitar"."""
+    if not _achar(pagina, Acao.CONFIGURAR):  # há aviso que demora a aparecer
+        f.esperar(pagina, 3_000)
+    aberto = _clicar(pagina, Acao.CONFIGURAR)
+    if aberto is None:
+        registro["painel"] = "Nenhum botão de configurar à vista (ver B4)."
+        return None
+    registro["cliques"].append(aberto)
+    f.esperar(pagina, min(f.espera_ms, 3_000))
+    if _achar(pagina, Acao.RECUSAR):  # o painel tem "Rejeitar": basta ele
+        registro["pelo_painel"] = []
+        return _clicar(pagina, Acao.RECUSAR)
+    desmarcadas = _desmarcar(pagina, f)
+    if ainda := [o["nome"] for o in _opcoes(pagina) if _opcional_ligada(o)]:
+        registro["painel"] = f"Não conseguimos desmarcar: {', '.join(ainda)}."
+        return None
+    # Nunca "Aceitar", nem "Aceitar selecionados", que só salva a seleção (questão 60).
+    salvar = next((x for x in _botoes(pagina) if (classificar_botao(x[2]["texto"]) == Acao.SALVAR
+                                                   or SO_SALVAR.search(_simples(x[2]["texto"])))
+                   and not re.search(r"aceit|permit", _simples(x[2]["texto"]))), None)
+    if salvar is None:
+        registro["painel"] = "Não achamos o botão de salvar a escolha no painel."
+        return None
+    quadro, n, botao = salvar
+    quadro.locator(BOTOES).nth(n).click(timeout=10_000)
+    registro["pelo_painel"] = desmarcadas
+    return f"{Acao.SALVAR}: {' '.join(botao['texto'].split())}"
+
+
+def _opcional_ligada(o: dict) -> bool:
+    return o["marcada"] and not o["travada"] and not NECESSARIA.search(_simples(o["nome"]))
+
+
+def _desmarcar(pagina, f: Ferramentas) -> list[str]:
+    """Uma caixa por vez, lendo de novo depois de cada clique: há interruptor desenhado sobre a caixa verdadeira."""
+    desmarcadas, tentadas = [], set()
+    for _ in range(30):
+        alvo = next(((q, n, o) for i, q in enumerate(pagina.frames)
+                     for n, o in enumerate(q.locator(OPCOES).evaluate_all(JS_OPCOES, OPCOES))
+                     if o["serve"] and _opcional_ligada(o) and (i, n) not in tentadas), None)
+        if alvo is None:
+            break
+        quadro, n, opcao = alvo
+        tentadas.add((pagina.frames.index(quadro), n))
+        quadro.locator(OPCOES).nth(n).evaluate("e => e.click()")
+        desmarcadas.append(opcao["nome"])
+        f.esperar(pagina, 250)
+    return desmarcadas
 
 
 def _b9(pagina) -> dict:
@@ -344,7 +402,7 @@ def _mudar_de_ideia(pagina, url: str, pasta: Path, f: Ferramentas, registro: dic
     """Clica no que parece reabrir a escolha e vê se ela volta. Há site em que são dois cliques: um menu, depois a opção."""
     if _escolha_aberta(pagina):  # algo da escolha já está à vista: um clique não provaria nada
         return _b9(pagina)
-    tentados = []
+    tentados, cobertos = [], []
     for _ in range(TENTATIVAS_DE_MUDAR):
         candidatos = [c for c in _para_mudar(pagina) if c[3] not in tentados]
         if not candidatos:
@@ -353,17 +411,23 @@ def _mudar_de_ideia(pagina, url: str, pasta: Path, f: Ferramentas, registro: dic
         tentados.append(nome)
         antes = pagina.url.split("#")[0]
         try:
+            # Sem "force": se outra janela do site cobre o botão, o robô não a fecha (não é um clique autorizado).
             quadro.locator(SELETOR_MUDAR).nth(n).click(timeout=5_000)
         except Exception:
+            cobertos.append(nome)
             continue
         f.esperar(pagina, 1_500)
         if _escolha_aberta(pagina):
             pagina.screenshot(path=pasta / f"{MUDOU_DE_IDEIA}.png")
             registro["mudar"] = {"tentados": tentados, "reabriu": True}
-            return _item("B9", Conclusao.CONFORME, "Depois de rejeitar, a escolha abriu de novo com este clique.", tentados)
+            return _item("B9", Conclusao.CONFORME, "Depois de recusar, a escolha abriu de novo com este clique.", tentados)
         if pagina.url.split("#")[0] != antes:  # levou a outra página: volta e tenta o próximo
             _abrir(pagina, url, f)
     registro["mudar"] = {"tentados": tentados, "reabriu": False}
+    if tentados and cobertos == tentados:
+        registro["mudar"]["coberto"] = True
+        return _item("B9", Conclusao.ATENCAO, "Outra janela do site cobriu o que parecia reabrir a escolha: o robô não conseguiu clicar.",
+                     tentados)
     if tentados:
         return _item("B9", Conclusao.ATENCAO, "O robô clicou no que parecia reabrir a escolha, mas ela não voltou.", tentados)
     return _item("B9", Conclusao.ATENCAO, "O robô não achou como mudar a escolha. Confirme no site antes de marcar ❌.")
@@ -375,9 +439,14 @@ def _para_mudar(pagina) -> list[tuple[int, object, int, str]]:
     for quadro in pagina.frames:
         for n, e in enumerate(quadro.locator(SELETOR_MUDAR).evaluate_all(JS_MUDAR)):
             nome = e["texto"] if re.search(r"\w\w", e["texto"]) else e["nome"] or e["texto"]  # ícone: vale o nome escondido
+            marca = next((m for m in e["marcas"].split() if re.search(r"cookie|consent", m, re.I)), "")
+            if not nome and marca:  # ícone sem texto nem nome, só a marca no código
+                nome = f"ícone sem texto ({marca[:40]})"
             acao = classificar_botao(nome)
             outra_pagina = e["href"] and not e["href"].startswith(("#", "javascript"))
-            if not e["visivel"] or not nome or len(nome) > 40 or outra_pagina or "politica" in _simples(nome):
+            if not e["visivel"] or not nome or len(nome) > 60 or outra_pagina:
+                continue
+            if "politica" in _simples(nome) and not marca:  # link da política, e não da escolha
                 continue
             if acao in (Acao.ACEITAR, Acao.RECUSAR, Acao.SALVAR):
                 continue
@@ -392,6 +461,8 @@ def _para_mudar(pagina) -> list[tuple[int, object, int, str]]:
 
 def _escolha_aberta(pagina) -> bool:
     if _achar(pagina, Acao.RECUSAR) or _achar(pagina, Acao.SALVAR):
+        return True
+    if {str(Acao.ACEITAR), str(Acao.CONFIGURAR)} <= set(_botoes_do_aviso(pagina)):  # o aviso sem "Rejeitar" voltou
         return True
     return any(TIPO_DE_COOKIE.search(_simples(o["nome"])) for o in _opcoes(pagina))
 

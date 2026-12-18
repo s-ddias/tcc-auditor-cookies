@@ -16,7 +16,7 @@ from auditor.aplicacao.quesitos import listar_quesitos
 from auditor.coletor import ColetaCancelada
 from auditor.robo import Ferramentas, avaliar_c1, avaliar_opcoes, localizar_chrome
 from test_aplicacao import auditoria
-from test_robo import PAGINAS, servidor  # noqa: F401
+from test_robo import CARREGAR_GA, ENVIAR_GA, PAGINAS, servidor  # noqa: F401
 
 DO_AVISO = ("B5", "B6", "B7", "B8", "B9", "B10", "C1", "C2")
 PAGINAS["/atrasado"] = (  # o aviso só existe na segunda vez que a página abre
@@ -91,7 +91,9 @@ def test_quem_respeita_e_quem_ignora_a_recusa_recebem_respostas_diferentes(testa
 def test_aviso_so_com_aceitar_nao_recebe_clique(testar):
     robo, fotos = testar("/so-aceitar")
     assert robo["cliques"] == [] and sorted(fotos) == ["1-antes"]
-    assert resultados(auditoria() | {"robo": robo}) == dict.fromkeys(DO_AVISO, "nao_se_aplica") | {"B8": "certo", "B9": "a_mao"}
+    vistos = quesitos(auditoria() | {"robo": robo})
+    assert resultados(auditoria() | {"robo": robo}) == dict.fromkeys(DO_AVISO, "nao_se_aplica") | {"B8": "certo", "B9": "analisar"}
+    assert vistos["B9"]["visto"].startswith("O aviso não tem botão de rejeitar. Em sites assim, quase nunca")  # questão 60
 
 
 def test_aviso_que_so_aparece_na_segunda_vez(testar):
@@ -232,6 +234,14 @@ PAGINAS["/volta-pelo-menu"] = VOLTA.replace("MUDAR", (  # dois cliques: um paine
     '<div id=menu hidden><label><input type=checkbox> Modo escuro</label> Preferências de cookies '
     '<button id=gerenciar-cookies onclick="aviso.hidden = false">Gerenciar</button></div></div>'))
 PAGINAS["/sem-volta"] = VOLTA.replace("MUDAR", "")
+PAGINAS["/icone-coberto"] = VOLTA.replace("MUDAR", (  # depois da escolha, uma janela do site cobre a página
+    '<button aria-label="Preferências de cookies" onclick="aviso.hidden = false" '
+    'style="position:fixed;left:8px;top:8px;width:32px;height:32px">🍪</button>'
+    '<div id=campanha hidden style="position:fixed;inset:0;z-index:9;background:#fffc">Colabore com a campanha!</div>'
+    '<script>if (document.cookie.includes("escolha=")) campanha.hidden = false;</script>'))
+PAGINAS["/volta-por-icone-sem-texto"] = VOLTA.replace("MUDAR", (  # só a marca no código e uma dica que fala de política
+    '<div class="cookies-aceitos abrir-preferencias" data-tooltip="Política de Cookies e Privacidade" onclick="aviso.hidden = false" '
+    'style="position:fixed;right:8px;top:8px;width:32px;height:32px;background:#333"><span class="icone-cookie"></span></div>'))
 PAGINAS["/explicacao-recolhida"] = """<!doctype html><meta charset=utf-8><div id=cookies>Usamos cookies.
 <button onclick="painel.hidden = false">Configurar</button> <button>Rejeitar</button>
 <div id=painel hidden>
@@ -259,7 +269,7 @@ def test_a_escolha_volta_por_um_icone_sem_texto(testar):
     robo["fotos"] = {"codigo": "x", "nomes": sorted(fotos)}  # como a visita guarda
     b9 = quesitos(com_botoes(True, False, robo=robo))["B9"]
     assert b9["resultado"] == "analisar" and b9["sugestao"]  # achar o ícone não prova que ele é fácil de ver
-    assert b9["visto"].startswith("Depois de rejeitar, clicamos em “Preferências de cookies” e a escolha abriu de novo.")
+    assert b9["visto"].startswith("Depois de recusar, clicamos em “Preferências de cookies” e a escolha abriu de novo.")
     assert b9["fotos"] == ["4-recarregado", "5-mudar"]
 
 
@@ -267,6 +277,18 @@ def test_a_escolha_volta_depois_de_dois_cliques(testar):
     robo, _ = testar("/volta-pelo-menu")
     assert robo["mudar"] == {"tentados": ["Configurações", "Gerenciar"], "reabriu": True}
     assert "nessa ordem" in quesitos(com_botoes(True, False, robo=robo))["B9"]["visto"]
+
+
+def test_icone_sem_texto_que_fala_de_politica_tambem_e_testado(testar):
+    robo, _ = testar("/volta-por-icone-sem-texto")
+    assert robo["mudar"] == {"tentados": ["Política de Cookies e Privacidade"], "reabriu": True}
+
+
+def test_janela_do_site_que_cobre_o_icone_nao_e_fechada(testar):
+    robo, _ = testar("/icone-coberto")
+    assert robo["mudar"] == {"tentados": ["Preferências de cookies"], "reabriu": False, "coberto": True}
+    b9 = quesitos(com_botoes(True, False, robo=robo))["B9"]
+    assert b9["visto"].startswith("Achamos “Preferências de cookies”, mas outra janela do site cobria")
 
 
 def test_sem_jeito_de_mudar_a_escolha_nao_vira_acusacao(testar):
@@ -302,3 +324,61 @@ def test_destaque_medido_na_tela(testar):
     assert b3(igual)["resultado"] == "certo" and b3(igual)["sugestao"]
     assert b3(desigual)["resultado"] == "analisar"
     assert "não parece um botão" in b3(desigual)["visto"] and "pode ser ❌" in b3(desigual)["visto"]
+
+
+# Questão 60 (decidida em 18/12/2026): sem "Rejeitar", recusar pelo painel, e nunca clicar em "Aceitar"
+
+PAINEL = """<!doctype html><meta charset=utf-8><p>Prefeitura de Vila Fictícia</p>
+<div id=aviso hidden style="position:fixed;bottom:0;left:0;right:0;background:#fff">Usamos cookies.
+ <button onclick="escolher(true)">Aceitar</button> <button onclick="painel.hidden = false">Personalizar</button>
+ <div id=painel hidden>
+  <div><label><input type=checkbox checked disabled> Necessários</label></div>
+  <div><label><input type=checkbox id=desempenho checked> Desempenho</label></div>
+  SALVAR
+ </div></div>
+<button aria-label="Preferências de cookies" onclick="aviso.hidden = false; painel.hidden = false"
+ style="position:fixed;left:8px;top:8px;width:32px;height:32px">🍪</button>
+<script>
+function escolher(tudo) { document.cookie = 'escolha=' + (tudo || desempenho.checked ? 'sim' : 'nao'); aviso.hidden = true; }
+const escolha = (document.cookie.match(/escolha=(\\w+)/) || [])[1];
+if (!escolha) aviso.hidden = false;
+SCRIPT
+</script>"""
+COM_SALVAR = PAINEL.replace("SALVAR", '<button onclick="escolher(false)">Salvar preferências</button>')
+PAGINAS["/painel-que-respeita"] = COM_SALVAR.replace("SCRIPT", f"if (escolha === 'sim') {{ {CARREGAR_GA} }}")
+PAGINAS["/painel-que-ignora"] = COM_SALVAR.replace("Salvar preferências", "Salvar").replace("SCRIPT", f"document.cookie = '_ga=1'; {CARREGAR_GA} {ENVIAR_GA}")
+PAGINAS["/painel-sem-salvar"] = PAINEL.replace("SALVAR", "").replace("SCRIPT", "")
+PAGINAS["/painel-aceitar-selecionados"] = PAINEL.replace(
+    "SALVAR", '<button onclick="escolher(false)">Aceitar selecionados</button>').replace("SCRIPT", "")
+
+
+def test_sem_rejeitar_a_recusa_e_feita_pelo_painel(testar):
+    (bom, fotos), (ruim, _) = testar("/painel-que-respeita"), testar("/painel-que-ignora")
+    assert bom["cliques"] == ["configurar: Personalizar", "configurar: Personalizar", "salvar: Salvar preferências"]
+    assert not any(c.startswith("aceitar") for c in bom["cliques"] + ruim["cliques"])
+    assert ruim["cliques"][-1] == "salvar: Salvar"  # só "Salvar", sem "preferências"
+    assert bom["pelo_painel"] == ["Desempenho"] and "3-recusado" in fotos
+    a, b = com_botoes(False, True, robo=bom), com_botoes(False, True, robo=ruim)
+    assert {i: resultados(a)[i] for i in ("B9", "C1", "C2")} == {"B9": "analisar", "C1": "certo", "C2": "certo"}
+    assert {i: resultados(b)[i] for i in ("C1", "C2")} == {"C1": "corrigir", "C2": "corrigir"}
+    c1 = quesitos(b)["C1"]["visto"]
+    assert c1.startswith("Sem “Rejeitar” no aviso, recusamos pelo painel: desligamos Desempenho e salvamos. ")
+    assert bom["mudar"]["reabriu"] and "Depois de recusar, clicamos em “Preferências de cookies”" in quesitos(a)["B9"]["visto"]
+
+
+@pytest.mark.parametrize("caminho", ["/painel-sem-salvar", "/painel-aceitar-selecionados"])
+def test_painel_sem_botao_de_salvar_fica_para_uma_pessoa(testar, caminho):
+    """Também quando o botão de salvar se chama "Aceitar selecionados": a ferramenta nunca clica em "Aceitar"."""
+    robo, _ = testar(caminho)
+    assert robo["painel"] == "Não achamos o botão de salvar a escolha no painel."
+    assert not any(c.startswith(("aceitar", "salvar")) for c in robo["cliques"])
+    vistos = quesitos(com_botoes(False, True, robo=robo))
+    assert vistos["C1"]["resultado"] == vistos["B9"]["resultado"] == "a_mao"
+    assert vistos["C1"]["visto"].startswith("Sem “Rejeitar”, abrimos o painel, mas não achamos como salvar a escolha.")
+
+
+def test_analise_antiga_sem_rejeitar_continua_como_antes():
+    """Robô de antes da questão 60: não tentou o painel, e o C1 não se aplica."""
+    robo = {"cliques": ["configurar: Personalizar"], "itens": [], "aviso": "abertura", "botoes": {"configurar": ["Personalizar"]}}
+    vistos = quesitos(com_botoes(False, True, robo=robo))
+    assert vistos["C1"]["resultado"] == "nao_se_aplica" and vistos["B9"]["resultado"] == "a_mao"

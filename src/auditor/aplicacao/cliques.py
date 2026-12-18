@@ -52,7 +52,8 @@ def testar_aviso(url: str, pasta: Path, cancelar: threading.Event) -> tuple[dict
         return {"erro": "O teste dos botões não terminou."}, {}
     if "erro" in registro:
         return {"erro": registro["erro"]}, {}
-    campos = ("cliques", "itens", "opcoes", "aviso", "botoes", "abriu_outra_pagina", "destaque", "mudar", "explicacoes_abertas")
+    campos = ("cliques", "itens", "opcoes", "aviso", "botoes", "abriu_outra_pagina", "destaque", "mudar", "explicacoes_abertas",
+              "pelo_painel", "painel")
     return {c: registro[c] for c in campos if c in registro}, {f.stem: f.read_bytes() for f in pasta.glob("*.png")}
 
 

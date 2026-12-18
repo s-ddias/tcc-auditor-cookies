@@ -52,6 +52,11 @@ SO_ACEITAR = (
     "O aviso não tem botão de rejeitar, e a ferramenta nunca clica em “Aceitar”. Aceite no seu navegador, abra a página "
     "de novo e procure um jeito de mudar a escolha."
 )
+# Questão 60, decidida pela Sabrina em 18/12/2026: no aviso só com "Aceitar", a ferramenta não clica em nada.
+NEM_REJEITAR_NEM_PAINEL = (
+    "O aviso não tem botão de rejeitar. Em sites assim, quase nunca dá para mudar de ideia depois. Para conferir, aceite "
+    "no seu navegador, abra a página de novo e procure."
+)
 # Quando o robô não responde: começo da explicação dele, o que a pessoa lê e o resultado
 SEM_RESPOSTA_DO_ROBO = (
     ("Outro aviso cobre", "Outro aviso do site cobre a página. Feche esse aviso e olhe.", A_MAO),
@@ -59,6 +64,9 @@ SEM_RESPOSTA_DO_ROBO = (
     ("O robô não reconheceu", "Clicamos em configurar, mas não reconhecemos as opções. Veja a foto ou abra o site.", A_MAO),
     ("O banner voltou", "Rejeitamos e abrimos a página de novo, e o aviso voltou: a recusa pode não ter sido guardada.", ANALISAR),
     ("Só apareceram", "Só apareceram tipos necessários.", NAO_SE_APLICA),
+    ("Não achamos o botão de salvar", f"Sem “Rejeitar”, abrimos o painel, mas não achamos como salvar a escolha. {OLHE}", A_MAO),
+    ("Não conseguimos desmarcar", f"Sem “Rejeitar”, abrimos o painel, mas não conseguimos desligar tudo o que é opcional. {OLHE}",
+     A_MAO),
 )
 FOTOS = {
     **dict.fromkeys(("B0", "B1", "B2", "B3", "B8", "B11"), (A_ENTRADA,)),
@@ -194,10 +202,11 @@ def _do_robo(auditoria: dict, id_: str, item: dict | None, aviso: Aviso, robo: d
     if aviso.existe:
         if id_ in ("B5", "B6", "B7", "B10") and not aviso.configurar:
             return linha("O aviso não tem tela de configurar.", NAO_SE_APLICA)
-        if id_ in ("C1", "C2") and not aviso.rejeitar:
+        tentou_o_painel = "pelo_painel" in robo or "painel" in robo  # sem "Rejeitar", o robô recusou pelo painel
+        if id_ in ("C1", "C2") and not aviso.rejeitar and not tentou_o_painel:
             return linha(SEM_REJEITAR, NAO_SE_APLICA)
-        if id_ == "B9" and not aviso.rejeitar:
-            return linha(SO_ACEITAR, A_MAO)
+        if id_ == "B9" and not aviso.rejeitar and not tentou_o_painel:
+            return linha(SO_ACEITAR, A_MAO) if aviso.configurar else linha(NEM_REJEITAR_NEM_PAINEL, ANALISAR, sugestao=True)
     if item is None:
         return linha(" ".join(filter(None, (robo.get("erro"), OLHE))), A_MAO)
     if item["conclusao"] == Conclusao.NAO_VERIFICADO and not (id_ == "B5" and item["evidencias"]):
@@ -206,7 +215,16 @@ def _do_robo(auditoria: dict, id_: str, item: dict | None, aviso: Aviso, robo: d
                 return linha(visto, resultado, sugestao=resultado == ANALISAR)
         return linha(f"O teste dos botões não terminou. {OLHE}", A_MAO)
     visto, resultado = _resposta_do_robo(auditoria, item)
+    if id_ in ("B9", "C1", "C2") and "pelo_painel" in robo:
+        visto = f"{_pelo_painel(robo['pelo_painel'])} {visto}"
     return linha(visto, resultado, [e for e in item["evidencias"] if e], sugestao=True)
+
+
+def _pelo_painel(desmarcadas: list[str]) -> str:
+    if desmarcadas:
+        nomes = [shorten(n, 45, placeholder="…") for n in desmarcadas]
+        return f"Sem “Rejeitar” no aviso, recusamos pelo painel: desligamos {juntar(nomes)} e salvamos."
+    return "Sem “Rejeitar” no aviso, recusamos pelo painel."
 
 
 def _resposta_do_robo(auditoria: dict, item: dict) -> tuple[str, str]:
@@ -228,7 +246,9 @@ def _resposta_do_robo(auditoria: dict, item: dict) -> tuple[str, str]:
         cliques = juntar([f"“{e}”" for e in evidencias]) if evidencias else ""
         if mudar and mudar["reabriu"]:
             ordem = ", nessa ordem," if len(evidencias) > 1 else ""
-            return f"Depois de rejeitar, clicamos em {cliques}{ordem} e a escolha abriu de novo. Veja na foto se é fácil de achar.", ANALISAR
+            return f"Depois de recusar, clicamos em {cliques}{ordem} e a escolha abriu de novo. Veja na foto se é fácil de achar.", ANALISAR
+        if mudar and mudar.get("coberto"):
+            return f"Achamos {cliques}, mas outra janela do site cobria e não deu para clicar. Feche essa janela no site e confira.", ANALISAR
         if mudar and evidencias:
             return f"Clicamos em {cliques}, mas a escolha não abriu de novo. Procure no site antes de concluir.", ANALISAR
         if resultado == CERTO:  # análise feita antes de o robô clicar para testar

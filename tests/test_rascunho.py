@@ -8,7 +8,9 @@ from auditor.banner import detectar_banner
 from auditor.carga import Carga
 from auditor.leitor import ler_inspecao
 from auditor.normalizador import FiltroEasyPrivacy, normalizar
-from auditor.rascunho import RascunhoIndisponivel, gerar_banner, gerar_politica, gravar_rascunhos
+from auditor.rascunho import (
+    Preenchimento, RascunhoIndisponivel, gerar_banner, gerar_politica, gravar_rascunhos, versao_da_escolha,
+)
 from auditor.regras import Conclusao, avaliar_bloco_a
 from auditor.regras_banner import avaliar_bloco_b
 from auditor.saida import montar
@@ -62,7 +64,7 @@ def test_politica_lista_os_cookies_reais_na_categoria_certa():
     assert "VISITOR_INFO1_LIVE" in publicidade
     assert "Google LLC (de terceiro)" in publicidade
     assert "YSC" in pendentes
-    assert '<mark class="preencher">[PREENCHER: categoria]</mark>' in pendentes
+    assert "<td>Publicidade</td>" in pendentes  # sugestão, para alguém confirmar
     assert "TESTCOOKIESENABLED" not in html  # não ficou gravado
     assert "consentimento_cookies" in html  # o cookie do próprio banner
 
@@ -75,12 +77,11 @@ def test_politica_marca_o_que_falta_preencher():
         assert html.count(f"[{marca}") == html.count(f'<mark class="{marca.lower()}">[{marca}') > 0
 
 
-def test_politica_nao_define_a_base_legal():
+def test_politica_so_sugere_a_base_legal():
     html = gerar_politica(dados())
     categorias = html.count("<h3>Necessários</h3>") + html.count("<h3>Desempenho</h3>") + html.count("<h3>Publicidade</h3>")
     assert categorias == 3
-    assert html.count("[PREENCHER: definida pelo controlador]") == categorias
-    assert "legítimo interesse" not in html
+    assert html.count("Consentimento (LGPD, art. 7º, I) <mark") == 2 and html.count("Legítimo interesse (LGPD, art. 7º, IX) <mark") == 1
 
 
 def test_politica_avisa_do_bloqueio_e_do_alcance():
@@ -94,7 +95,7 @@ def test_politica_avisa_do_bloqueio_e_do_alcance():
 def test_sumario_leva_a_secoes_que_existem():
     html = gerar_politica(dados())
     destinos = re.findall(r'href="#([^"]+)"', html)
-    assert len(destinos) == 10
+    assert len(set(destinos)) == 10 and "mudancas" in destinos
     assert all(html.count(f'id="{d}"') == 1 for d in destinos)
 
 
@@ -102,6 +103,8 @@ def test_politica_lista_armazenamento_e_rastreador_sem_cookie():
     d = dados()
     d["local_storage"] = [{"chave": "menu<b>", "origem": "https://plugin.exemplo.com/a.js", "origem_propria": False}]
     d["rastreadores"] = [{"url": "https://c.clarity.ms/c.gif", "dominio": "clarity.ms", "proprio": False}]
+    terceiros = next(i for i in d["itens"] if i["id"] == "A7")
+    terceiros["evidencias"] = [*terceiros["evidencias"], "c.clarity.ms"]
     parte = gerar_politica(d).split('id="outras-tecnologias"')[1].split("<h2")[0]
     assert "menu&lt;b&gt;" in parte and "plugin.exemplo.com" in parte
     assert "Microsoft Corporation" in parte
@@ -147,15 +150,56 @@ def test_nome_de_cookie_nao_vira_codigo():
     assert "<script" not in gerar_politica(d)
 
 
-def test_prazo_na_empresa_diz_onde_encontrar():
-    parte = gerar_politica(dados()).split("Por quanto tempo as empresas guardam")[1].split("<h2")[0]
-    assert "na sua conta do Google Analytics" in parte
-    assert "YouTube" in parte and "policies.google.com/technologies/retention" in parte
+def test_prazo_de_cada_empresa_vem_sugerido():
+    parte = gerar_politica(dados()).split('<h2 id="compartilhamento"')[1].split("<h2")[0]
+    analytics = next(linha for linha in parte.split("<tr>") if "Google Analytics" in linha)
+    assert "Até 14 meses" in analytics and "Operador" in analytics and analytics.count("[CONFERIR]") == 2
     assert "Clarity" not in parte  # o site de teste não usa
-    assert "Outras empresas" in parte
+
+
+def test_envio_e_coleta_direta_ficam_separados():
+    parte = gerar_politica(dados()).split('<h2 id="exterior"')[1].split("<h2")[0]
+    envio, coleta = (next(linha for linha in parte.split("<tr>") if x in linha) for x in ("Google Analytics", "YouTube"))
+    assert "transferência internacional" in envio and "Cláusulas-padrão" in envio
+    assert "coleta internacional" in coleta and "Cláusulas-padrão" not in coleta
+
+
+# Quando perguntar de novo
+
+
+def com_servicos(**mudancas):
+    d = dados() | {"servicos_classificados": [{"nome": "Google Analytics", "categoria": "desempenho"},
+                                              {"nome": "YouTube", "categoria": "publicidade"}]}
+    return d | mudancas
+
+
+def test_corrigir_um_texto_nao_faz_o_aviso_voltar():
+    base = versao_da_escolha(com_servicos())
+    corrigido = Preenchimento({"politica.data": "2027-02-01", "encarregado.nome": "Outra Pessoa"}, {"banner.texto": "Texto novo."})
+    assert versao_da_escolha(com_servicos(), corrigido) == base
+
+
+def test_cookie_novo_de_servico_ja_aceito_nao_faz_o_aviso_voltar():
+    d = com_servicos()
+    video = next(c for c in d["cookies"] if c["nome"] == "VISITOR_INFO1_LIVE")
+    assert versao_da_escolha(d | {"cookies": [*d["cookies"], video | {"nome": "NOVO_DO_YOUTUBE"}]}) == versao_da_escolha(d)
+
+
+@pytest.mark.parametrize("mudanca", [
+    {"servicos_classificados": [{"nome": "Google Analytics", "categoria": "desempenho"}]},  # um serviço a menos
+    {"servicos_classificados": [{"nome": "Google Analytics", "categoria": "publicidade"}, {"nome": "YouTube", "categoria": "publicidade"}]},
+])
+def test_mudar_quem_recebe_ou_para_que_faz_o_aviso_voltar(mudanca):
+    assert versao_da_escolha(com_servicos(**mudanca)) != versao_da_escolha(com_servicos())
+
+
+@pytest.mark.parametrize("resposta", [{"prazo:Google Analytics": "Até 50 meses"}, {"papel:YouTube": "Operador"}, {"orgao.cnpj": "1"}])
+def test_mudar_prazo_papel_ou_responsavel_faz_o_aviso_voltar(resposta):
+    assert versao_da_escolha(com_servicos(), Preenchimento(resposta)) != versao_da_escolha(com_servicos())
 
 
 def test_matomo_no_proprio_site_tambem_tem_prazo():
     d = so_necessarios()
     d["cookies"][0] |= {"nome": "_pk_id.1.abcd", "categoria": "desempenho"}
-    assert "configurações de privacidade do Matomo" in gerar_politica(d)
+    parte = gerar_politica(d).split('<h2 id="compartilhamento"')[1].split("<h2")[0]
+    assert "Matomo" in parte and "[PREENCHER: por quanto tempo]" in parte

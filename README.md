@@ -84,9 +84,66 @@ Para gerar os rascunhos de banner e de política de cookies:
 
 São modelos para revisão jurídica, com os trechos a completar marcados como `[PREENCHER]` e as sugestões a confirmar como `[CONFERIR]`. O banner só guarda e avisa a escolha: a equipe do site precisa impedir que os recursos opcionais carreguem antes dela.
 
+## Montar o banner e a política (aplicação)
+
+A pessoa escreve o endereço do site, e a ferramenta faz o resto. Abre no navegador e roda só neste computador, sem cadastro. A internet é usada para visitar o site indicado e, quando ele carrega algo fora do catálogo, a página inicial da empresa desconhecida:
+
+```powershell
+.venv\Scripts\python -m auditor abrir
+```
+
+No Windows, também dá para clicar duas vezes em `abrir.cmd`. Para fechar, feche a janela do terminal ou aperte `Ctrl+C`. A porta é a 8765; se estiver em uso, o programa tenta as seguintes. `--porta` escolhe outra e `--sem-navegador` só mostra o endereço.
+
+São seis telas, nesta ordem:
+
+| Tela | Para quê |
+|---|---|
+| 1. Começo | Escrever o endereço do site, ou abrir o exemplo fictício |
+| 2. O que encontramos | Ler o resultado em linguagem simples, conferir os dados do órgão e ver a lista de quesitos e os dados que os cookies guardam |
+| 3. O que falta responder | Conferir o que a ferramenta já respondeu e completar o que falta, uma pergunta por vez |
+| 4. Banner e política | Rever os textos, com prévia na mesma hora |
+| 5. Veja funcionando | Testar o bloqueio em um site fictício, com a internet simulada |
+| 6. Baixar | Baixar o pacote `.zip`, com as instruções para a TI, o código, o banner e a política |
+
+- **A visita:** usa o mesmo coletor e as mesmas regras de `coletar` e `avaliar`, e leva de 1 a 2 minutos. Precisa do Node.js e do WEC v5 (ver abaixo). Respeita o `robots.txt`. Primeiro, abre a página indicada sem clicar em nada e anota os cookies. Os arquivos da visita são apagados no fim.
+- **O teste dos botões:** depois, um robô abre a página de novo, clica em "Configurar" e em "Rejeitar", se houver, recarrega e compara. Nunca clica em "Aceitar". Na aplicação, ele também mede na tela o destaque dos dois botões (B3), abre as explicações recolhidas (B5) e, depois de rejeitar, clica no que parece reabrir a escolha, como um ícone fixo, para ver se ela volta (B9). O robô da pesquisa (`python -m auditor.robo`) continua igual. Precisa do Playwright: `.venv\Scripts\python -m pip install -e ".[robo]"`. Sem ele, a análise funciona, e esses quesitos ficam para uma pessoa olhar. As fotos da tela ficam só na memória do programa, as das duas últimas visitas, e somem quando ele fecha.
+- **O que ela procura no site:** nome, CNPJ, endereço e telefone do órgão, encarregado de dados, páginas de atendimento e endereços das políticas. Para isso, lê também até 5 páginas de privacidade do mesmo site, abertas no mesmo navegador do robô (sem ele, baixa só o que o servidor entrega). Cada achado mostra de onde veio e espera confirmação.
+- **A leitura da política:** regras fixas, sem IA, procuram nas páginas lidas o que D1 a D9 e E1 pedem e mostram o trecho que sustenta cada resposta, com um link que abre a página nele. D3 (finalidade) e E1 (base legal) nunca saem como certos: aparecem como "Decida você". Ficam de fora o aviso de cookies, os menus e o que flutua sobre a página. Política em PDF não é lida e fica para uma pessoa, com o link; se algum documento não foi lido, a ferramenta não diz que algo falta. Só os trechos são guardados (`src/auditor/aplicacao/politica_publicada.py`).
+- **O que ela sugere:** para os serviços de `dados/servicos-conhecidos.json`, o tipo, o papel da empresa, o prazo e o país, com a fonte quando a empresa publica. São sugestões da ferramenta, não decisões: uma pessoa confirma.
+- **Empresas fora do catálogo:** a ferramenta sugere o uso pelo tipo de arquivo e pelo endereço. Lê também a página inicial de até 4 dessas empresas, respeitando o `robots.txt`, e mostra como cada uma se apresenta. Só o endereço da empresa é pedido; nada sobre o site analisado é enviado.
+- **Quesitos:** a tela lista os 31 do checklist. A auditoria responde 13; o teste dos botões sugere resposta em até 8 (B5 a B10, C1 e C2), com a foto ao lado; e a leitura da política sugere resposta nos 10 de D e E, com o trecho ao lado. O que falta na política vira um só ponto "Analisar" no topo da tela. Quando o site não tem aviso, ou o aviso não tem o botão, o quesito aparece como "Não se aplica". As sugestões do robô não mudam as conclusões da auditoria. O B3 medido na tela e as frases a mais do B11 (como "Ao utilizá-los, você concorda") também aparecem só como sugestão: a auditoria guardada continua com as regras da pesquisa.
+- **Dado pessoal:** o WEC não avalia isso. A ferramenta estima pelo tipo do conteúdo, para uma pessoa confirmar.
+- **Conteúdo dos cookies:** o programa lê o valor só para dizer o formato (um código, uma data). O valor não é guardado nem mostrado.
+- **O que não dá para mudar:** "Rejeitar" não pode ser retirado, e "Aceitar" e "Rejeitar" têm sempre o mesmo destaque. Os opcionais começam desligados.
+- **Não exibir:** cada texto e cada seção da política podem ser escondidos. A tela mostra o que a lei ou o Guia pede daquela parte, e a decisão é da pessoa.
+- **Base legal:** vem sugerida pela finalidade (legítimo interesse nos necessários, consentimento nos opcionais). A política mostra `[CONFERIR]` até alguém confirmar.
+- **Textos:** vêm de modelos fixos, não de IA, e não são parecer jurídico.
+- **Pacote incompleto:** enquanto faltar resposta, o nome do arquivo e as instruções trazem o aviso.
+- **Quando o banner volta a perguntar:** só se mudar o uso dos dados (tipos, serviços, finalidade, papel ou prazo das empresas, ou o responsável). Correção de texto não faz o banner voltar.
+- **Onde fica o trabalho:** no próprio navegador, um por vez, com botão para apagar. Limpar os dados do navegador apaga o trabalho.
+
+Limites conhecidos do bloqueio:
+
+- Não segura o que um script do próprio site envia por `fetch` ou `sendBeacon`, nem imagens em `srcset`.
+- Não apaga cookies gravados no endereço de outras empresas nem os `HttpOnly`.
+- Um site com política de segurança de conteúdo (CSP) pode precisar liberar o código.
+- A auditoria vê só a página inicial: recursos de outras páginas precisam ser conferidos pela TI.
+- Testado só no Chrome e em páginas fictícias. O pacote não foi instalado em nenhum site real.
+
+O código da aplicação está em `src/auditor/aplicacao/` (regras e servidor) e `dados/aplicacao/` (telas).
+
 ## Coletar em lote
 
-Precisa do Node.js e do WEC v5 instalados. A amostra é um CSV com as colunas `cod_ibge`, `municipio`, `url_oficial` e `exclusao_amostra` (sim ou não).
+Precisa do Node.js e do WEC v5 instalados:
+
+```powershell
+npm config set "@EDPS:registry" "https://code.europa.eu/api/v4/projects/812/packages/npm/"
+```
+```powershell
+npm install --global @EDPS/website-evidence-collector@5.0.0
+```
+
+A amostra é um CSV com as colunas `cod_ibge`, `municipio`, `url_oficial` e `exclusao_amostra` (sim ou não).
 
 Sem `--executar`, o comando só mostra o plano e não visita nenhum site:
 
@@ -143,8 +200,23 @@ JSONs antigos, sem o campo `banner`, precisam ser refeitos com `avaliar` (sem no
 .venv\Scripts\python -m pytest
 ```
 
-Os dados em `tests/dados` vêm de coletas reais, reduzidas e anonimizadas.
+Os dados em `tests/dados` vêm de coletas reais, reduzidas e anonimizadas. Os testes de navegador usam páginas fictícias, sem sair deste computador, e são pulados se não houver Chrome ou Playwright.
 
 ## Licença
 
 Ainda não definida.
+
+## Bloqueio de cookies (protótipo)
+
+Primeira versão da demonstração, anterior à aplicação. Para o uso normal, prefira `auditor abrir`.
+
+Segura os recursos opcionais conhecidos (`dados/servicos-bloqueio.json`) até a pessoa escolher no banner. Para ver funcionando numa página fictícia, só neste computador:
+
+```powershell
+.venv\Scripts\python -m auditor.demonstracao
+```
+
+- O código entra no começo do `<head>`, antes de tudo. Nos scripts, vídeos e imagens opcionais escritos direto na página, troque `src` por `data-cookies-src`. Sem a troca, o arquivo ainda pode ser pedido ao terceiro, e o código avisa no console.
+- Recurso não reconhecido é liberado, com aviso para a prefeitura, e o código sai marcado como incompleto.
+- Ao retirar a permissão, apaga os cookies conhecidos gravados no endereço do site. Não consegue apagar os que ficam no endereço de terceiros nem os `HttpOnly`.
+- Ao aceitar, a página fictícia acessa de verdade o Google e o YouTube.

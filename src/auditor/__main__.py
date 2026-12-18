@@ -1,5 +1,6 @@
 """Linha de comando do auditor.
 
+python -m auditor abrir
 python -m auditor avaliar caminho/para/inspection.json [--saida resultados/cidade.json] [--relatorio cidade.html] [--rascunho pasta]
 python -m auditor coletar amostra.csv --cookie-db cookie-db-pt.json [--executar --local "..."]
 python -m auditor agregar resultados/coleta [--amostra amostra.csv] [--registro saida/registro.jsonl] [--correcoes correcoes.json] [--saida pasta]
@@ -10,20 +11,19 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from .aplicacao.servidor import PORTA, executar
 from .agregador import ErroDeAgregacao, agregar, ler_registro, ler_resultados
-from .banner import Deteccao, detectar_banner
+from .avaliacao import avaliar_inspecao
 from .coletor import (
     ESPERA_S, ErroDeColeta, Status, coletar_site, ler_amostra, localizar_wec, pendentes, versao_da_base,
 )
 from .correcoes import aplicar_correcoes, ler_correcoes
-from .leitor import aplicar_base, ErroDeLeitura, ler_inspecao
-from .normalizador import normalizar
+from .leitor import ErroDeLeitura
 from .rascunho import RascunhoIndisponivel, gravar_rascunhos
-from .regras import Conclusao, avaliar_bloco_a
-from .regras_banner import avaliar_bloco_b
+from .regras import Conclusao
 from .relatorio import gerar_relatorio
 from .resultados import gravar_agregado
-from .saida import AVISO, gravar, montar
+from .saida import AVISO, gravar
 
 SIMBOLOS = {
     Conclusao.CONFORME: "✅",
@@ -73,6 +73,11 @@ def main() -> int:
     p.add_argument("--saida", type=Path, help="onde gravar (padrão: subpasta \"agregado\" da pasta dos JSONs)")
     p.set_defaults(funcao=juntar)
 
+    p = comandos.add_parser("abrir", help="abre no navegador a aplicação que monta o banner, a política e o código")
+    p.add_argument("--porta", type=int, default=PORTA, help=f"porta neste computador (padrão: {PORTA})")
+    p.add_argument("--sem-navegador", action="store_true", help="só mostra o endereço")
+    p.set_defaults(funcao=abrir)
+
     args = parser.parse_args()
     try:
         return args.funcao(args)
@@ -84,17 +89,13 @@ def main() -> int:
         return 130
 
 
+def abrir(args: argparse.Namespace) -> int:
+    executar(args.porta, abrir_navegador=not args.sem_navegador)
+    return 0
+
+
 def avaliar(args: argparse.Namespace) -> int:
-    coleta = ler_inspecao(args.inspecao)
-    if args.cookie_db:
-        coleta = aplicar_base(coleta, args.cookie_db)
-    resultado = normalizar(coleta)
-    itens = avaliar_bloco_a(coleta, resultado)
-    deteccao = _procurar_banner(args.inspecao, coleta.paginas_com_falha)
-    itens += avaliar_bloco_b(deteccao, itens, coleta.incompleta)
-    dados = montar(coleta, resultado, itens, deteccao)
-    if args.cookie_db:
-        dados["versoes"]["base_de_cookies_reaplicada"] = versao_da_base(args.cookie_db)
+    coleta, resultado, itens, dados = avaliar_inspecao(Path(args.inspecao), args.cookie_db)
     if args.saida:
         gravar(dados, args.saida)
     if args.relatorio:
@@ -174,13 +175,6 @@ def juntar(args: argparse.Namespace) -> int:
     for arquivo in arquivos:
         print(f"  {arquivo}")
     return 0
-
-
-def _procurar_banner(inspecao: str, paginas_com_falha: int) -> Deteccao | None:
-    pagina = Path(inspecao).with_name("source.html")  # o WEC salva na mesma pasta
-    if paginas_com_falha or not pagina.exists():
-        return None
-    return detectar_banner(pagina.read_text(encoding="utf-8", errors="replace"))
 
 
 if __name__ == "__main__":

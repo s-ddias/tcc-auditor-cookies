@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+@@BLOQUEIO@@
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prefeitura de Vila Fictícia</title>
+<style>
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto 16rem; padding: 0 1rem; color: #1f2933; }
+#painel { border: 2px dashed #52606d; padding: 0 1rem 1rem; margin-top: 2rem; }
+iframe { max-width: 100%; border: 0; }
+</style>
+
+<!-- Google Analytics: só mudou "src" para "data-cookies-src". -->
+<script async data-cookies-src="https://www.googletagmanager.com/gtag/js?id=G-FICTICIO"></script>
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag() { dataLayer.push(arguments); }
+gtag("js", new Date());
+gtag("config", "G-FICTICIO");
+</script>
+
+<!-- Google Tag Manager: trecho comum, sem nenhuma mudança. -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});
+var f=d.getElementsByTagName(s)[0],j=d.createElement(s);j.async=true;
+j.src='https://www.googletagmanager.com/gtm.js?id='+i;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-FICTICIO');</script>
+</head>
+<body>
+<h1>Prefeitura de Vila Fictícia</h1>
+<p>Cidade inventada, para testar o bloqueio de cookies. Nenhum dado aqui é real.</p>
+<h2>Vídeo da semana</h2>
+<iframe width="560" height="315" title="Vídeo da prefeitura"
+  data-cookies-src="https://www.youtube.com/embed/M7lc1UVf-VE"></iframe>
+<h2>Previsão do tempo</h2>
+<p id="clima">A previsão vem de uma empresa inventada, que a ferramenta não conhece.</p>
+<script async src="https://clima.empresa-ficticia.example/previsao.js"></script>
+
+<section id="painel" aria-label="Painel de teste">
+  <h2>Painel de teste</h2>
+  <p>Só existe nesta página fictícia. O cidadão não vê isto.</p>
+  <p><strong>Segurados agora:</strong> <span id="p-retidos"></span></p>
+  <p><strong>Endereços de fora que a página tentou acessar:</strong> <span id="p-contatados"></span></p>
+  <p><strong>Cookies neste endereço:</strong> <span id="p-cookies"></span></p>
+  <p><strong>Avisos para a prefeitura:</strong></p>
+  <ul id="p-avisos"></ul>
+</section>
+<script>
+setInterval(() => {
+  const mostrar = (id, lista) => { document.getElementById(id).textContent = [...new Set(lista)].join(", ") || "nenhum"; };
+  mostrar("p-retidos", bloqueioCookies.retidos());
+  mostrar("p-contatados", performance.getEntriesByType("resource").map((r) => new URL(r.name).hostname)
+    .filter((h) => h !== location.hostname));
+  mostrar("p-cookies", document.cookie.split("; ").map((c) => c.split("=")[0]).filter(Boolean));
+  document.getElementById("p-avisos").replaceChildren(...bloqueioCookies.avisos.map((a) =>
+    Object.assign(document.createElement("li"), { textContent: a.texto })));
+}, 500);
+</script>
+@@BANNER@@
+</body>
+</html>

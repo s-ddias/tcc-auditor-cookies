@@ -10,6 +10,8 @@ import os
 import re
 import shutil
 import subprocess
+import threading
+import time
 import unicodedata
 from dataclasses import asdict, dataclass
 from datetime import datetime
@@ -33,6 +35,10 @@ AVISO_SEM_CAPTURAS = "not saving some screenshots"
 
 class ErroDeColeta(Exception):
     """Problema que impede a coleta inteira (arquivo ou programa faltando)."""
+
+
+class ColetaCancelada(Exception):
+    """A pessoa desistiu no meio da visita."""
 
 
 class Status(StrEnum):
@@ -120,9 +126,11 @@ def versao_da_base(caminho: Path) -> str:
 
 
 def coletar_site(
-    site: Site, saida: Path, wec: Path, base: Path, local: str, espera_s: int = ESPERA_S
+    site: Site, saida: Path, wec: Path, base: Path, local: str, espera_s: int = ESPERA_S,
+    cancelar: threading.Event | None = None,
 ) -> Registro:
     inicio = _agora()
+    parar = {"cancelar": cancelar} if cancelar else {}
 
     def registro(status: Status, detalhe: str, robots: str, **extras) -> Registro:
         r = Registro(
@@ -139,12 +147,12 @@ def coletar_site(
         return registro(Status.BLOQUEADO_ROBOTS, "Site não visitado.", robots.detalhe)
 
     pasta = saida / site.pasta / "output"
-    erro = _rodar_wec(wec, base, site.url, pasta, espera_s)
+    erro = _rodar_wec(wec, base, site.url, pasta, espera_s, **parar)
     detalhe = ""
     if erro and _capturas_falharam(pasta):
         # A nova tentativa apaga a pasta: guarda as capturas que deram certo.
         capturas = {c.name: c.read_bytes() for c in pasta.glob("screenshot-*.png")}
-        erro = _rodar_wec(wec, base, site.url, pasta, espera_s, capturas=False)
+        erro = _rodar_wec(wec, base, site.url, pasta, espera_s, capturas=False, **parar)
         pasta.mkdir(parents=True, exist_ok=True)
         for nome, conteudo in capturas.items():
             (pasta / nome).write_bytes(conteudo)
@@ -194,7 +202,8 @@ def coletar_site(
 
 
 def _rodar_wec(
-    wec: Path, base: Path, url: str, pasta: Path, espera_s: int = ESPERA_S, capturas: bool = True
+    wec: Path, base: Path, url: str, pasta: Path, espera_s: int = ESPERA_S, capturas: bool = True,
+    cancelar: threading.Event | None = None,
 ) -> str | None:
     """Devolve a descrição do erro, ou None se deu certo."""
     pasta.parent.mkdir(parents=True, exist_ok=True)
@@ -220,7 +229,7 @@ def _rodar_wec(
         except OSError as erro:
             raise ErroDeColeta(f"Não foi possível rodar o Node.js: {erro}") from erro
         try:
-            codigo = processo.wait(TEMPO_LIMITE_SITE_S)
+            codigo = _esperar(processo, cancelar)
         except subprocess.TimeoutExpired:
             _encerrar(processo)
             return f"O WEC passou de {TEMPO_LIMITE_SITE_S} s e foi encerrado."
@@ -228,6 +237,18 @@ def _rodar_wec(
             _encerrar(processo)
             raise
     return _motivo_da_falha(pasta, codigo) if codigo else None
+
+
+def _esperar(processo: subprocess.Popen, cancelar: threading.Event | None) -> int:
+    if cancelar is None:
+        return processo.wait(TEMPO_LIMITE_SITE_S)
+    limite = time.monotonic() + TEMPO_LIMITE_SITE_S
+    while processo.poll() is None:
+        if cancelar.wait(0.2):
+            raise ColetaCancelada
+        if time.monotonic() > limite:
+            raise subprocess.TimeoutExpired(processo.args, TEMPO_LIMITE_SITE_S)
+    return processo.returncode
 
 
 def _capturas_falharam(pasta: Path) -> bool:

@@ -223,6 +223,16 @@ def test_wec_travado_e_encerrado(tmp_path, base, monkeypatch):
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="precisa do Node.js")
+def test_cancelar_encerra_o_wec(tmp_path, base):
+    script = tmp_path / "trava.js"
+    script.write_text("setInterval(() => {}, 1000)", encoding="utf-8")
+    cancelar = threading.Event()
+    threading.Timer(0.5, cancelar.set).start()
+    with pytest.raises(coletor.ColetaCancelada):
+        coletor._rodar_wec(script, base, "http://x/", tmp_path / "cidade" / "output", cancelar=cancelar)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="precisa do Node.js")
 def test_motivo_da_falha_vem_do_error_json(tmp_path, base):
     script = tmp_path / "falha.js"
     script.write_text(

@@ -1,0 +1,610 @@
+{
+ "formato": "auditor-cookies-trabalho",
+ "versao": 1,
+ "exemplo": true,
+ "auditoria": {
+  "aviso": "Indícios técnicos. Não é parecer jurídico; a avaliação final é do encarregado ou do jurídico.",
+  "site": {
+   "url_inicial": "https://www.vilaficticia.example",
+   "url_final": "https://www.vilaficticia.example/"
+  },
+  "coleta": {
+   "inicio": "2026-12-16T12:00:00.000Z",
+   "usou_base_de_cookies": true,
+   "paginas_com_falha": 0,
+   "pagina_incompleta": false,
+   "scripts_e_estilos": null
+  },
+  "versoes": {
+   "auditor": "0.1.0",
+   "wec": "simulado",
+   "navegador": "simulado",
+   "node": "simulado",
+   "easyprivacy": "202602230940",
+   "public_suffix_list": "1.1.2.20261214",
+   "sinais_publicidade": "0.2",
+   "fornecedores": "0.3",
+   "plataformas_banner": "0.2"
+  },
+  "cookies_por_situacao": {
+   "gravado": 5,
+   "rejeitado": 0,
+   "temporario": 0
+  },
+  "banner": {
+   "encontrado": true,
+   "forma": "só aceitar"
+  },
+  "itens": [
+   {
+    "id": "A1",
+    "titulo": "Cookies de terceiros não necessários",
+    "conclusao": "nao_conforme",
+    "justificativa": "Há cookies de terceiros não necessários ativos antes da escolha do usuário.",
+    "evidencias": [
+     "VISITOR_INFO1_LIVE (youtube.com)"
+    ],
+    "base_legal": [
+     "Guia ANPD, p. 31: cookies baseados em consentimento desligados por padrão",
+     "Guia ANPD, p. 33: evitar não necessários ligados por padrão",
+     "Guia ANPD, p. 19-20: consentimento inequívoco",
+     "LGPD, art. 7º, I",
+     "LGPD, art. 8º"
+    ],
+    "confirmar": false
+   },
+   {
+    "id": "A2",
+    "titulo": "Publicidade ou redes sociais",
+    "conclusao": "nao_conforme",
+    "justificativa": "Há publicidade ou redes sociais ativas antes da escolha do usuário.",
+    "evidencias": [
+     "VISITOR_INFO1_LIVE (youtube.com)"
+    ],
+    "base_legal": [
+     "Guia ANPD, p. 11-12: categorias por finalidade",
+     "Guia ANPD, p. 21 e 26: consentimento é a base mais adequada para não necessários",
+     "Guia ANPD, p. 25-26: legítimo interesse pode amparar medição agregada; dificilmente publicidade"
+    ],
+    "confirmar": false
+   },
+   {
+    "id": "A3",
+    "titulo": "Analítico de terceiro",
+    "conclusao": "atencao",
+    "justificativa": "Há medição por terceiro, sem sinal de publicidade. Depende da base legal declarada (ver E1).",
+    "evidencias": [
+     "_ga (vilaficticia.example)",
+     "_ga_FICTICIO (vilaficticia.example)",
+     "https://www.googletagmanager.com/gtag/js"
+    ],
+    "base_legal": [
+     "Guia ANPD, p. 25-26: legítimo interesse pode amparar medição agregada; dificilmente publicidade",
+     "Guia ANPD, p. 24 (nota 6) e 25: legítimo interesse no setor público",
+     "Guia ANPD, p. 26-27: exemplo do centro cultural municipal"
+    ],
+    "confirmar": false
+   },
+   {
+    "id": "A4",
+    "titulo": "Analítico próprio",
+    "conclusao": "conforme",
+    "justificativa": "Nenhum encontrado.",
+    "evidencias": [],
+    "base_legal": [
+     "Guia ANPD, p. 26-27: exemplo do centro cultural municipal",
+     "Guia ANPD, p. 24 (nota 6) e 25: legítimo interesse no setor público"
+    ],
+    "confirmar": false
+   },
+   {
+    "id": "A5",
+    "titulo": "Validade dos cookies",
+    "conclusao": "descritivo",
+    "justificativa": "Só descreve: o Guia não fixa prazo máximo.",
+    "evidencias": [
+     "JSESSIONID (www.vilaficticia.example): sessão",
+     "_ga (vilaficticia.example): 400 dias",
+     "_ga_FICTICIO (vilaficticia.example): 400 dias",
+     "VISITOR_INFO1_LIVE (youtube.com): 180 dias",
+     "clima_cidade (www.vilaficticia.example): 365 dias"
+    ],
+    "base_legal": [
+     "Guia ANPD, p. 17: retenção limitada ao necessário",
+     "Guia ANPD, p. 12-13: cookies de sessão e persistentes"
+    ],
+    "confirmar": false
+   },
+   {
+    "id": "A6",
+    "titulo": "localStorage gravado por terceiro",
+    "conclusao": "conforme",
+    "justificativa": "Nenhum encontrado.",
+    "evidencias": [],
+    "base_legal": [
+     "Guia ANPD, p. 16: coleta indiscriminada é incompatível com a LGPD",
+     "Guia ANPD, p. 8-9: cookie pode identificar direta ou indiretamente"
+    ],
+    "confirmar": false
+   },
+   {
+    "id": "A7",
+    "titulo": "Terceiros contatados",
+    "conclusao": "descritivo",
+    "justificativa": "Endereços de terceiros contatados: 6.",
+    "evidencias": [
+     "fonts.googleapis.com",
+     "fonts.gstatic.com",
+     "tempo.clima-ficticio.example",
+     "vlibras.gov.br",
+     "www.googletagmanager.com",
+     "www.youtube.com"
+    ],
+    "base_legal": [
+     "Guia ANPD, p. 14-15: finalidade e necessidade",
+     "Guia ANPD, p. 16: coleta indiscriminada é incompatível com a LGPD"
+    ],
+    "confirmar": false
+   },
+   {
+    "id": "B0",
+    "titulo": "Forma de consentimento",
+    "conclusao": "descritivo",
+    "justificativa": "Forma provável: só aceitar.",
+    "evidencias": [
+     "botão: Entendi"
+    ],
+    "base_legal": [],
+    "confirmar": true
+   },
+   {
+    "id": "B1",
+    "titulo": "Existe banner ou aviso de cookies",
+    "conclusao": "conforme",
+    "justificativa": "Há um banner no código da página.",
+    "evidencias": [
+     "plataforma não identificada",
+     "texto: Este site usa cookies. Ao continuar navegando, você concorda com a nossa política. Entendi"
+    ],
+    "base_legal": [
+     "Guia ANPD, p. 30: botão fácil de ver para rejeitar não necessários",
+     "Guia ANPD, p. 36-37: política de cookies sozinha é insuficiente"
+    ],
+    "confirmar": true
+   },
+   {
+    "id": "B2",
+    "titulo": "Rejeitar no primeiro nível",
+    "conclusao": "nao_conforme",
+    "justificativa": "Não há opção de rejeitar no primeiro nível.",
+    "evidencias": [],
+    "base_legal": [
+     "Guia ANPD, p. 30: botão fácil de ver para rejeitar não necessários",
+     "Guia ANPD, p. 33: evitar botão único no primeiro nível",
+     "Guia ANPD, p. 33: evitar dificultar a rejeição"
+    ],
+    "confirmar": true
+   },
+   {
+    "id": "B3",
+    "titulo": "Rejeitar com destaque equivalente ao aceitar",
+    "conclusao": "nao_verificado",
+    "justificativa": "Não há os dois botões para comparar (ver B2).",
+    "evidencias": [],
+    "base_legal": [
+     "Guia ANPD, p. 33: evitar destacar só o aceite"
+    ],
+    "confirmar": true
+   },
+   {
+    "id": "B4",
+    "titulo": "Segundo nível (configurar)",
+    "conclusao": "nao_conforme",
+    "justificativa": "Não há opção de configurar.",
+    "evidencias": [],
+    "base_legal": [
+     "Guia ANPD, p. 33: evitar banner sem segundo nível",
+     "Guia ANPD, p. 31: segundo nível com cookies classificados em categorias",
+     "Guia ANPD, p. 34: exemplo da empresa Delta"
+    ],
+    "confirmar": true
+   },
+   {
+    "id": "B11",
+    "titulo": "Consentimento tácito no texto",
+    "conclusao": "nao_conforme",
+    "justificativa": "O texto trata a navegação como consentimento.",
+    "evidencias": [
+     "trecho: Ao continuar navegando, você concorda"
+    ],
+    "base_legal": [
+     "Guia ANPD, p. 19-20: consentimento inequívoco",
+     "LGPD, art. 5º, XII"
+    ],
+    "confirmar": true
+   }
+  ],
+  "cookies_a_classificar": [
+   "clima_cidade (www.vilaficticia.example)"
+  ],
+  "cookies": [
+   {
+    "nome": "JSESSIONID",
+    "dominio": "www.vilaficticia.example",
+    "situacao": "gravado",
+    "dominio_proprio": true,
+    "origem": "https://www.vilaficticia.example/",
+    "origem_propria": true,
+    "rastreador": false,
+    "categoria": "necessario",
+    "sessao": true,
+    "validade_dias": null
+   },
+   {
+    "nome": "_ga",
+    "dominio": "vilaficticia.example",
+    "situacao": "gravado",
+    "dominio_proprio": true,
+    "origem": "https://www.googletagmanager.com/gtag/js",
+    "origem_propria": false,
+    "rastreador": true,
+    "categoria": "desempenho",
+    "sessao": false,
+    "validade_dias": 400
+   },
+   {
+    "nome": "_ga_FICTICIO",
+    "dominio": "vilaficticia.example",
+    "situacao": "gravado",
+    "dominio_proprio": true,
+    "origem": "https://www.googletagmanager.com/gtag/js",
+    "origem_propria": false,
+    "rastreador": true,
+    "categoria": "desempenho",
+    "sessao": false,
+    "validade_dias": 400
+   },
+   {
+    "nome": "VISITOR_INFO1_LIVE",
+    "dominio": "youtube.com",
+    "situacao": "gravado",
+    "dominio_proprio": false,
+    "origem": "https://www.youtube.com/embed/FICTICIO",
+    "origem_propria": false,
+    "rastreador": false,
+    "categoria": "publicidade",
+    "sessao": false,
+    "validade_dias": 180
+   },
+   {
+    "nome": "clima_cidade",
+    "dominio": "www.vilaficticia.example",
+    "situacao": "gravado",
+    "dominio_proprio": true,
+    "origem": "https://tempo.clima-ficticio.example/previsao.js",
+    "origem_propria": false,
+    "rastreador": false,
+    "categoria": null,
+    "sessao": false,
+    "validade_dias": 365
+   }
+  ],
+  "local_storage": [],
+  "rastreadores": [
+   {
+    "url": "https://www.googletagmanager.com/gtag/js",
+    "dominio": "googletagmanager.com",
+    "proprio": false
+   }
+  ],
+  "enderecos": {
+   "fonts.googleapis.com": {
+    "servicos": [
+     "Google Fonts|fonts.googleapis.com"
+    ],
+    "tipos": [
+     "stylesheet"
+    ]
+   },
+   "fonts.gstatic.com": {
+    "servicos": [
+     "Google Fonts|fonts.gstatic.com"
+    ],
+    "tipos": [
+     "font"
+    ]
+   },
+   "tempo.clima-ficticio.example": {
+    "servicos": [],
+    "tipos": [
+     "script"
+    ]
+   },
+   "vlibras.gov.br": {
+    "servicos": [
+     "VLibras|vlibras.gov.br"
+    ],
+    "tipos": [
+     "script"
+    ]
+   },
+   "www.googletagmanager.com": {
+    "servicos": [
+     "Google Analytics|googletagmanager.com/gtag/"
+    ],
+    "tipos": [
+     "script"
+    ]
+   },
+   "www.youtube.com": {
+    "servicos": [
+     "YouTube|youtube.com"
+    ],
+    "tipos": [
+     "document"
+    ]
+   }
+  },
+  "conteudos": {
+   "cookie:JSESSIONID@www.vilaficticia.example": "Um código, sem significado visível.",
+   "cookie:clima_cidade@www.vilaficticia.example": "A preferência escolhida."
+  },
+  "do_site": {
+   "valores": {
+    "orgao.nome": {
+     "valor": "Prefeitura Municipal de Vila Fictícia",
+     "onde": "https://www.vilaficticia.example/"
+    },
+    "orgao.endereco": {
+     "valor": "Praça do Exemplo, 100, Centro, Vila Fictícia, CEP 00000-000",
+     "onde": "https://www.vilaficticia.example/"
+    },
+    "orgao.cnpj": {
+     "valor": "00.000.000/0000-00",
+     "onde": "https://www.vilaficticia.example/"
+    },
+    "orgao.contato": {
+     "valor": "(00) 0000-0000",
+     "onde": "https://www.vilaficticia.example/"
+    },
+    "encarregado.nome": {
+     "valor": "Pessoa Encarregada de Exemplo",
+     "onde": "https://www.vilaficticia.example/privacidade"
+    },
+    "encarregado.contato": {
+     "valor": "encarregado@vilaficticia.example",
+     "onde": "https://www.vilaficticia.example/privacidade"
+    },
+    "privacidade.endereco": {
+     "valor": "https://www.vilaficticia.example/privacidade",
+     "onde": "https://www.vilaficticia.example/"
+    }
+   },
+   "canais": [
+    {
+     "nome": "Ouvidoria",
+     "endereco": "https://www.vilaficticia.example/ouvidoria"
+    },
+    {
+     "nome": "e-SIC ou Fala.BR",
+     "endereco": "https://www.vilaficticia.example/esic"
+    },
+    {
+     "nome": "Fale conosco",
+     "endereco": "https://www.vilaficticia.example/fale-conosco"
+    }
+   ]
+  },
+  "politica_publicada": {
+   "paginas": [
+    {
+     "endereco": "https://www.vilaficticia.example/privacidade",
+     "titulo": "Política de Privacidade",
+     "situacao": "lida"
+    }
+   ],
+   "respostas": {
+    "D1": {
+     "resultado": "certo",
+     "visto": "Sim, e ela fala de cookies.",
+     "trechos": [
+      {
+       "texto": "Este portal usa cookies para melhorar a sua experiência de navegação.",
+       "onde": "https://www.vilaficticia.example/privacidade"
+      },
+      {
+       "texto": "Alguns cookies contam as visitas por meio do Google Analytics.",
+       "onde": "https://www.vilaficticia.example/privacidade"
+      }
+     ],
+     "faltam": []
+    },
+    "D2": {
+     "resultado": "certo",
+     "visto": "A política está em português.",
+     "trechos": [],
+     "faltam": []
+    },
+    "D3": {
+     "resultado": "decidir",
+     "visto": "Estas frases podem explicar a finalidade dos cookies. Diga se elas bastam.",
+     "trechos": [
+      {
+       "texto": "Alguns cookies contam as visitas por meio do Google Analytics.",
+       "onde": "https://www.vilaficticia.example/privacidade"
+      },
+      {
+       "texto": "Este portal usa cookies para melhorar a sua experiência de navegação.",
+       "onde": "https://www.vilaficticia.example/privacidade"
+      }
+     ],
+     "faltam": []
+    },
+    "D4": {
+     "resultado": "corrigir",
+     "visto": "Não achamos por quanto tempo os cookies ou os dados ficam guardados.",
+     "trechos": [],
+     "faltam": []
+    },
+    "D5": {
+     "resultado": "analisar",
+     "visto": "Cita Google. Não cita VLibras.",
+     "trechos": [
+      {
+       "texto": "Alguns cookies contam as visitas por meio do Google Analytics.",
+       "onde": "https://www.vilaficticia.example/privacidade"
+      }
+     ],
+     "faltam": []
+    },
+    "D7": {
+     "resultado": "certo",
+     "visto": "Cita 5 direitos (confirmação, acesso, correção, eliminação, revogação) e um canal para pedir.",
+     "trechos": [
+      {
+       "texto": "Direitos do titular",
+       "onde": "https://www.vilaficticia.example/privacidade"
+      },
+      {
+       "texto": "confirmação de que existe tratamento;",
+       "onde": "https://www.vilaficticia.example/privacidade"
+      },
+      {
+       "texto": "acesso aos dados;",
+       "onde": "https://www.vilaficticia.example/privacidade"
+      },
+      {
+       "texto": "correção de dados errados;",
+       "onde": "https://www.vilaficticia.example/privacidade"
+      }
+     ],
+     "faltam": []
+    },
+    "D8": {
+     "resultado": "certo",
+     "visto": "A política fala em bloquear cookies pelo navegador.",
+     "trechos": [
+      {
+       "texto": "Você pode bloquear os cookies nas configurações do seu navegador.",
+       "onde": "https://www.vilaficticia.example/privacidade"
+      }
+     ],
+     "faltam": []
+    },
+    "D9": {
+     "resultado": "analisar",
+     "visto": "Não cita nenhum dos 5 cookies que vimos.",
+     "trechos": [],
+     "faltam": [
+      "JSESSIONID",
+      "_ga",
+      "_ga_FICTICIO",
+      "VISITOR_INFO1_LIVE",
+      "clima_cidade"
+     ]
+    },
+    "E1": {
+     "resultado": "decidir",
+     "visto": "Estas frases podem indicar a base legal. Diga se ela serve para os cookies não necessários.",
+     "trechos": [
+      {
+       "texto": "O uso de cookies de medição depende do seu consentimento.",
+       "onde": "https://www.vilaficticia.example/privacidade"
+      }
+     ],
+     "faltam": []
+    }
+   }
+  },
+  "robo": {
+   "cliques": [],
+   "aviso": "abertura",
+   "botoes": {
+    "aceitar": [
+     "Entendi"
+    ]
+   },
+   "itens": [
+    {
+     "id": "B8",
+     "conclusao": "conforme",
+     "justificativa": "O banner não cobre a página.",
+     "evidencias": [],
+     "confirmar": true
+    },
+    {
+     "id": "B5",
+     "conclusao": "nao_verificado",
+     "justificativa": "Nenhum botão de configurar à vista (ver B4).",
+     "evidencias": [],
+     "confirmar": true
+    },
+    {
+     "id": "B6",
+     "conclusao": "nao_verificado",
+     "justificativa": "Nenhum botão de configurar à vista (ver B4).",
+     "evidencias": [],
+     "confirmar": true
+    },
+    {
+     "id": "B7",
+     "conclusao": "nao_verificado",
+     "justificativa": "Nenhum botão de configurar à vista (ver B4).",
+     "evidencias": [],
+     "confirmar": true
+    },
+    {
+     "id": "B10",
+     "conclusao": "nao_verificado",
+     "justificativa": "Nenhum botão de configurar à vista (ver B4).",
+     "evidencias": [],
+     "confirmar": true
+    },
+    {
+     "id": "B9",
+     "conclusao": "nao_verificado",
+     "justificativa": "Nenhum botão de recusar à vista (ver B2).",
+     "evidencias": [],
+     "confirmar": true
+    },
+    {
+     "id": "C1",
+     "conclusao": "nao_verificado",
+     "justificativa": "Nenhum botão de recusar à vista (ver B2).",
+     "evidencias": [],
+     "confirmar": true
+    },
+    {
+     "id": "C2",
+     "conclusao": "nao_verificado",
+     "justificativa": "Nenhum botão de recusar à vista (ver B2).",
+     "evidencias": [],
+     "confirmar": true
+    }
+   ]
+  }
+ },
+ "respostas": {
+  "orgao.nome": "Prefeitura Municipal de Vila Fictícia",
+  "orgao.endereco": "Praça do Exemplo, 100, Centro, Vila Fictícia, CEP 00000-000",
+  "orgao.cnpj": "00.000.000/0000-00",
+  "orgao.contato": "(00) 0000-0000",
+  "privacidade.endereco": "https://www.vilaficticia.example/privacidade",
+  "politica.mesma": "nao",
+  "politica.endereco": "https://www.vilaficticia.example/cookies",
+  "politica.data": "2027-01-04",
+  "banner.dias": "180"
+ },
+ "situacoes": {
+  "orgao": {
+   "situacao": "respondida"
+  },
+  "publicacao": {
+   "situacao": "respondida"
+  },
+  "validade": {
+   "situacao": "respondida"
+  }
+ },
+ "textos": {}
+}

@@ -3,12 +3,14 @@
 python -m auditor.robo amostra.csv --coleta saida/coleta --cookie-db cookie-db-pt.json --chrome chrome.exe --saida pasta [--executar]
 
 Sem --executar, só lista os sites que seriam visitados. Nunca clica em "Aceitar".
+A aplicação também usa este robô, no site que a pessoa analisa (aplicacao/cliques.py).
 Cada resposta é uma sugestão, para uma pessoa confirmar nas capturas. Quando o
 robô não reconhece a tela, responde "não verificado": a falha pode ser dele.
 """
 
 import argparse
 import json
+import os
 import re
 import sys
 from collections.abc import Callable
@@ -19,7 +21,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from .banner import SELETOR_BOTOES, SELETOR_BOTOES_IMPROVISADOS, Acao, classificar_botao, detectar_banner
-from .coletor import ler_amostra
+from .coletor import ColetaCancelada, ler_amostra
 from .normalizador import FiltroEasyPrivacy, dominio_registravel
 from .politicas import _simples, navegador_comum
 from .regras import AMBIGUO, NECESSARIO, SINAIS, Conclusao, _tem_sinal, sem_parametros
@@ -29,6 +31,21 @@ BOTOES = f"{SELETOR_BOTOES}, {SELETOR_BOTOES_IMPROVISADOS}"
 OPCOES = "input[type=checkbox], [role=switch], [role=checkbox]"
 NECESSARIA = re.compile(r"(?<!nao )(?<!nao-)\b(estritamente|necessari|essencia|obrigatori|indispensave)\w*")
 MUDAR_ESCOLHA = re.compile(r"cookie|consent|privacidade")
+ABERTURA, RECARGA = "abertura", "recarga"  # quando o aviso apareceu
+MUDOU_DE_IDEIA = "5-mudar"  # foto da escolha aberta de novo
+# Só na aplicação: o que pode reabrir a escolha depois de rejeitar, como um ícone fixo sem texto.
+SELETOR_MUDAR = (f"{BOTOES}, [onclick], [title], [aria-label], [id*=cookie i], [class*=cookie i], [id*=consent i], "
+                 "[class*=consent i]")
+PARA_MUDAR = re.compile(r"cookie|consent|privacidade|preferencia|lgpd")
+TENTATIVAS_DE_MUDAR = 4
+# Só na aplicação: o que abre a explicação recolhida de cada tipo de cookie.
+# Sem depender de aberto ou fechado: a lista não muda de ordem enquanto o robô clica.
+SELETOR_RECOLHIDO = f"details > summary, [aria-expanded], {BOTOES}"
+ABRE_EXPLICACAO = re.compile(r"^\+$|^(ver|mostrar|exibir|saiba) (mais|detalhes)|^detalhes|^descricao|^mais informac"
+                             r"|^\W*\d+ (servico|cookie|fornecedor|parceiro)s?\b|^(ver|mostrar|exibir) (os )?(servicos|cookies)")
+# Para ver que a escolha voltou, e não um painel qualquer com interruptores (modo escuro, acessibilidade).
+TIPO_DE_COOKIE = re.compile(r"cookie|necessari|essencia|funciona|analit|estatistic|desempenho|marketing|publicidade|anuncio"
+                            r"|personaliza|terceiros|rastreamento")
 TIPOS = {"xhr": "xmlhttprequest", "fetch": "xmlhttprequest", "document": "subdocument", "script": "script", "image": "image"}
 
 # Um elemento só interessa se estiver num bloco pequeno que fala de cookies.
@@ -61,16 +78,50 @@ return es.map(e => {
     if (p.querySelectorAll(seletor).length > 1 || (p.innerText || '').length > 1500) break;
     bloco = p;
   }
-  const texto = (bloco.innerText || '').trim().replace(/\\s+/g, ' ');
+  const limpar = t => (t || '').trim().replace(/\\s+/g, ' ');
+  const titulo = limpar(bloco.innerText);
+  let texto = titulo;
+  // Há painel em que o bloco só tem o título, e a explicação vem logo depois dele.
+  const depois = bloco.nextElementSibling;
+  if (texto.length < 80 && depois && visivel(depois) && !depois.matches(seletor) && !depois.querySelector(seletor))
+    texto = limpar(`${titulo} ${depois.innerText || ''}`);
   // A caixa original costuma ficar invisível, com um desenho no lugar.
   const aparece = [e, e.labels?.[0], pai(e)].some(x => x && visivel(x));
   return {
-    nome: (rotulo.trim() || texto).replace(/\\s+/g, ' ').slice(0, 80), texto: texto.slice(0, 600),
+    nome: (rotulo.trim() || titulo).replace(/\\s+/g, ' ').slice(0, 80), texto: texto.slice(0, 600),
     marcada: e.checked ?? e.getAttribute('aria-checked') === 'true',
     travada: !!e.disabled || e.getAttribute('aria-disabled') === 'true',
     serve: aparece && deCookies(e),
   };
 })}"""
+JS_MUDAR = "es => {" + JS_COMUM + """
+const preso = e => { for (let p = e; p && p !== document.body; p = pai(p))
+  if (['fixed', 'sticky'].includes(getComputedStyle(p).position)) return true; return false; };
+return es.map(e => ({
+  texto: (e.innerText || e.value || '').trim().replace(/\\s+/g, ' ').slice(0, 80),
+  nome: (e.getAttribute('aria-label') || e.title || e.querySelector('img')?.alt || '').trim().slice(0, 80),
+  marcas: [e.id, e.getAttribute('class')].filter(Boolean).join(' ').slice(0, 200),
+  href: e.getAttribute('href') || '', preso: preso(e), visivel: visivel(e),
+  rodape: !!e.closest('footer, [id*=rodape i], [class*=rodape i], [id*=footer i], [class*=footer i]'),
+}))}"""
+JS_RECOLHIDO = "(es, caixas) => {" + JS_COMUM + """
+return es.map(e => ({
+  texto: (e.innerText || e.getAttribute('aria-label') || '').trim().replace(/\\s+/g, ' ').slice(0, 80),
+  fechado: e.getAttribute('aria-expanded') === 'false' || e.matches('details:not([open]) > summary'),
+  aberto: e.getAttribute('aria-expanded') === 'true' || e.matches('details[open] > summary'),
+  href: e.getAttribute('href') || '', serve: visivel(e) && deCookies(e) && !e.querySelector(caixas) && !e.matches(caixas),
+}))}"""
+# O que se vê de um botão: a cor de fundo, a borda, o tamanho, a letra e o que fica atrás dele.
+JS_MEDIR = """e => {
+const cor = c => { const n = (c.match(/[\\d.]+/g) || []).map(Number); return n.length >= 3 && (n[3] ?? 1) > 0.1 ? n.slice(0, 3) : null; };
+let atras = null;
+for (let p = e.parentElement; p && !atras; p = p.parentElement) atras = cor(getComputedStyle(p).backgroundColor);
+const s = getComputedStyle(e), r = e.getBoundingClientRect();
+const borda = parseFloat(s.borderTopWidth) > 0 && s.borderTopStyle !== 'none' ? cor(s.borderTopColor) : null;
+return { texto: (e.innerText || e.value || '').trim().replace(/\\s+/g, ' ').slice(0, 60), x: r.x, y: r.y, largura: r.width,
+  altura: r.height, fundo: s.backgroundImage !== 'none' ? 'imagem' : cor(s.backgroundColor), borda, atras: atras || [255, 255, 255],
+  letra: cor(s.color), tamanho_da_letra: parseFloat(s.fontSize), peso: parseInt(s.fontWeight) };
+}"""
 JS_COBERTA = "() => {" + JS_COMUM + """
 for (let p = document.elementFromPoint(innerWidth / 2, innerHeight / 3); p && p !== document.body; p = pai(p)) {
   const r = p.getBoundingClientRect();
@@ -88,6 +139,18 @@ class Ferramentas:
     categoria: Callable[[str, str], str | None]
     sinais: dict
     espera_ms: int = 7_000
+    cancelado: Callable[[], bool] = lambda: False
+    guarda_a_escolha: re.Pattern | None = None  # só na aplicação: a pesquisa terminou sem esta regra
+    # Só na aplicação: medir o destaque dos botões (B3), abrir as explicações (B5) e testar como mudar de ideia (B9).
+    # A pesquisa terminou sem estes testes, e o robô dela continua igual.
+    testes_da_aplicacao: bool = False
+
+    def esperar(self, pagina, ms: int) -> None:
+        """Em pedaços, para a pessoa poder cancelar no meio."""
+        for _ in range(max(1, ms // 250)):
+            if self.cancelado():
+                raise ColetaCancelada
+            pagina.wait_for_timeout(min(ms, 250))
 
 
 def categorias_da_base(caminho: Path) -> Callable[[str, str], str | None]:
@@ -108,6 +171,8 @@ def examinar(url: str, pasta: Path, f: Ferramentas) -> dict:
         contexto = f.novo_contexto()
         try:
             registro["itens"] += etapa(contexto.new_page(), url, pasta, f, registro)
+        except ColetaCancelada:
+            raise
         except Exception as erro:  # um site com problema não pode parar os outros
             motivo = f"O robô falhou: {str(erro).splitlines()[0]}"
             registro["itens"] += [_item(i, Conclusao.NAO_VERIFICADO, motivo) for i in ids]
@@ -119,21 +184,89 @@ def examinar(url: str, pasta: Path, f: Ferramentas) -> dict:
 def _segundo_nivel(pagina, url: str, pasta: Path, f: Ferramentas, registro: dict) -> list[dict]:
     _abrir(pagina, url, f)
     pagina.screenshot(path=pasta / "1-antes.png")
+    registro |= _procurar_aviso(pagina, url, pasta, f)
+    if f.testes_da_aplicacao:
+        registro["destaque"] = _medir_destaque(pagina)
     itens = [_b8(pagina.evaluate(JS_COBERTA))]
     antes = pagina.url.split("#")[0]
     texto = _clicar(pagina, Acao.CONFIGURAR)
     if texto is None:
         return itens + _sem_resposta(("B5", "B6", "B7", "B10"), "Nenhum botão de configurar à vista (ver B4).")
     registro["cliques"].append(texto)
-    pagina.wait_for_timeout(min(f.espera_ms, 3_000))
+    f.esperar(pagina, min(f.espera_ms, 3_000))
     pagina.screenshot(path=pasta / "2-configurar.png")
     if pagina.url.split("#")[0] != antes:
+        registro["abriu_outra_pagina"] = sem_parametros(pagina.url)
         return itens + _sem_resposta(("B5", "B6", "B7", "B10"), f"O botão levou a outra página: {sem_parametros(pagina.url)}")
-    opcoes = [o for quadro in pagina.frames for o in quadro.locator(OPCOES).evaluate_all(JS_OPCOES, OPCOES) if o["serve"]]
+    opcoes = _opcoes(pagina)
+    if f.testes_da_aplicacao and opcoes and (abertos := _abrir_explicacoes(pagina, f)):
+        registro["explicacoes_abertas"] = abertos
+        # Pelo nome: há painel em que abrir a explicação mostra uma caixa para cada serviço do tipo.
+        # O estado de cada caixa continua o de antes: o clique para abrir não pode mudar a resposta.
+        textos = {a["nome"]: a["texto"] for a in _opcoes(pagina)}
+        opcoes = [o | {"texto": max(o["texto"], textos.get(o["nome"], ""), key=len)} for o in opcoes]
+        pagina.screenshot(path=pasta / "2-configurar.png")
     registro["opcoes"] = [{k: v for k, v in o.items() if k != "serve"} for o in opcoes]
     if not opcoes:
         return itens + _sem_resposta(("B5", "B6", "B7", "B10"), "O robô não reconheceu opções depois do clique. Ver 2-configurar.png.")
     return itens + avaliar_opcoes(opcoes)
+
+
+def _opcoes(pagina) -> list[dict]:
+    return [o for quadro in pagina.frames for o in quadro.locator(OPCOES).evaluate_all(JS_OPCOES, OPCOES) if o["serve"]]
+
+
+def _abrir_explicacoes(pagina, f: Ferramentas) -> int:
+    """Clica no que abre a explicação recolhida de cada tipo. Nunca numa caixa, nem em aceitar, rejeitar ou salvar."""
+    abertos = 0
+    for quadro in pagina.frames:
+        local = quadro.locator(SELETOR_RECOLHIDO)
+        for n, e in enumerate(local.evaluate_all(JS_RECOLHIDO, OPCOES)):
+            outra_pagina = e["href"] and not e["href"].startswith(("#", "javascript"))
+            acao = classificar_botao(e["texto"])
+            if not e["serve"] or e["aberto"] or outra_pagina or acao in (Acao.ACEITAR, Acao.RECUSAR, Acao.SALVAR):
+                continue
+            if not e["fechado"] and not ABRE_EXPLICACAO.search(_simples(e["texto"])):
+                continue
+            try:
+                local.nth(n).click(timeout=3_000)
+            except Exception:  # coberto ou já sumiu: segue para o próximo
+                continue
+            abertos += 1
+            f.esperar(pagina, 250)
+            if abertos >= 15:
+                return abertos
+    return abertos
+
+
+def _medir_destaque(pagina) -> dict:
+    """Como aparecem, na tela, o primeiro aceitar e o primeiro rejeitar do aviso."""
+    medidas = {}
+    for acao in (Acao.ACEITAR, Acao.RECUSAR):
+        if achado := _achar(pagina, acao):
+            quadro, n, _ = achado
+            medidas[str(acao)] = quadro.locator(BOTOES).nth(n).evaluate(JS_MEDIR) | {"quadro": pagina.frames.index(quadro)}
+    return medidas
+
+
+def _procurar_aviso(pagina, url: str, pasta: Path, f: Ferramentas) -> dict:
+    """Há aviso que só aparece quando a página é aberta de novo."""
+    botoes = _botoes_do_aviso(pagina)
+    quando = ABERTURA if botoes else None
+    if not botoes:
+        _abrir(pagina, url, f)
+        if botoes := _botoes_do_aviso(pagina):
+            quando = RECARGA
+            pagina.screenshot(path=pasta / "1-antes.png")
+    return {"aviso": quando, "botoes": botoes}
+
+
+def _botoes_do_aviso(pagina) -> dict[str, list[str]]:
+    achados = {}
+    for _, _, b in _botoes(pagina):
+        if acao := classificar_botao(b["texto"]):
+            achados.setdefault(str(acao), []).append(" ".join(b["texto"].split()))
+    return achados
 
 
 def avaliar_opcoes(opcoes: list[dict]) -> list[dict]:
@@ -166,18 +299,22 @@ def _b8(coberta: str) -> dict:
 
 def _depois_de_recusar(pagina, url: str, pasta: Path, f: Ferramentas, registro: dict) -> list[dict]:
     ids = ("B9", "C1", "C2")
+    if "botoes" in registro and str(Acao.RECUSAR) not in registro["botoes"]:
+        return _sem_resposta(ids, "Nenhum botão de recusar à vista (ver B2).")  # sem outra visita à toa
     _abrir(pagina, url, f)
+    if registro.get("aviso") == RECARGA:
+        _abrir(pagina, url, f)
     antes = _cookies(pagina, f)
     texto = _clicar(pagina, Acao.RECUSAR)
     if texto is None:
         return _sem_resposta(ids, "Nenhum botão de recusar à vista (ver B2).")
     registro["cliques"].append(texto)
-    pagina.wait_for_timeout(min(f.espera_ms, 3_000))
+    f.esperar(pagina, min(f.espera_ms, 3_000))
     pagina.screenshot(path=pasta / "3-recusado.png")
 
     # Sai da página antes de escutar: ao fechar, ela ainda pode enviar dados.
     pagina.goto("about:blank")
-    pagina.wait_for_timeout(min(f.espera_ms, 1_000))
+    f.esperar(pagina, min(f.espera_ms, 1_000))
     pedidos = []
     pagina.on("request", lambda r: pedidos.append((r.url, r.resource_type)))
     _abrir(pagina, url, f)
@@ -187,7 +324,8 @@ def _depois_de_recusar(pagina, url: str, pasta: Path, f: Ferramentas, registro: 
     registro |= {"cookies_antes": antes, "cookies_depois": depois, "rastreadores_depois": rastreadores, "houve_envio": houve_envio}
     if _achar(pagina, Acao.RECUSAR):
         return _sem_resposta(ids, "O banner voltou depois de recarregar: a recusa pode não ter sido guardada. Ver 4-recarregado.png.")
-    return [_b9(pagina), avaliar_c1(antes, depois), avaliar_c2(rastreadores, houve_envio)]
+    b9 = _mudar_de_ideia(pagina, url, pasta, f, registro) if f.testes_da_aplicacao else _b9(pagina)
+    return [b9, avaliar_c1(antes, depois, f.guarda_a_escolha), avaliar_c2(rastreadores, houve_envio)]
 
 
 def _b9(pagina) -> dict:
@@ -202,14 +340,153 @@ def _b9(pagina) -> dict:
     return _item("B9", Conclusao.ATENCAO, "O robô não achou como mudar a escolha. Confirme no site antes de marcar ❌.")
 
 
-def avaliar_c1(antes: list[dict], depois: list[dict]) -> dict:
+def _mudar_de_ideia(pagina, url: str, pasta: Path, f: Ferramentas, registro: dict) -> dict:
+    """Clica no que parece reabrir a escolha e vê se ela volta. Há site em que são dois cliques: um menu, depois a opção."""
+    if _escolha_aberta(pagina):  # algo da escolha já está à vista: um clique não provaria nada
+        return _b9(pagina)
+    tentados = []
+    for _ in range(TENTATIVAS_DE_MUDAR):
+        candidatos = [c for c in _para_mudar(pagina) if c[3] not in tentados]
+        if not candidatos:
+            break
+        _, quadro, n, nome = min(candidatos, key=lambda c: c[0])
+        tentados.append(nome)
+        antes = pagina.url.split("#")[0]
+        try:
+            quadro.locator(SELETOR_MUDAR).nth(n).click(timeout=5_000)
+        except Exception:
+            continue
+        f.esperar(pagina, 1_500)
+        if _escolha_aberta(pagina):
+            pagina.screenshot(path=pasta / f"{MUDOU_DE_IDEIA}.png")
+            registro["mudar"] = {"tentados": tentados, "reabriu": True}
+            return _item("B9", Conclusao.CONFORME, "Depois de rejeitar, a escolha abriu de novo com este clique.", tentados)
+        if pagina.url.split("#")[0] != antes:  # levou a outra página: volta e tenta o próximo
+            _abrir(pagina, url, f)
+    registro["mudar"] = {"tentados": tentados, "reabriu": False}
+    if tentados:
+        return _item("B9", Conclusao.ATENCAO, "O robô clicou no que parecia reabrir a escolha, mas ela não voltou.", tentados)
+    return _item("B9", Conclusao.ATENCAO, "O robô não achou como mudar a escolha. Confirme no site antes de marcar ❌.")
+
+
+def _para_mudar(pagina) -> list[tuple[int, object, int, str]]:
+    """(prioridade, quadro, posição, nome). Primeiro o que fala de cookies e fica preso à tela; depois o rodapé."""
+    achados = {}
+    for quadro in pagina.frames:
+        for n, e in enumerate(quadro.locator(SELETOR_MUDAR).evaluate_all(JS_MUDAR)):
+            nome = e["texto"] if re.search(r"\w\w", e["texto"]) else e["nome"] or e["texto"]  # ícone: vale o nome escondido
+            acao = classificar_botao(nome)
+            outra_pagina = e["href"] and not e["href"].startswith(("#", "javascript"))
+            if not e["visivel"] or not nome or len(nome) > 40 or outra_pagina or "politica" in _simples(nome):
+                continue
+            if acao in (Acao.ACEITAR, Acao.RECUSAR, Acao.SALVAR):
+                continue
+            fala = PARA_MUDAR.search(_simples(f"{e['texto']} {e['nome']} {e['marcas']}"))
+            if not fala and acao != Acao.CONFIGURAR:
+                continue
+            prioridade = (0 if e["preso"] else 1 if e["rodape"] else 2) if fala else 3
+            if nome not in achados or prioridade < achados[nome][0]:
+                achados[nome] = (prioridade, quadro, n, nome)
+    return list(achados.values())
+
+
+def _escolha_aberta(pagina) -> bool:
+    if _achar(pagina, Acao.RECUSAR) or _achar(pagina, Acao.SALVAR):
+        return True
+    return any(TIPO_DE_COOKIE.search(_simples(o["nome"])) for o in _opcoes(pagina))
+
+
+def avaliar_destaque(medidas: dict) -> dict | None:
+    """B3 pela tela, com a regra da Sabrina (15/12/2026). Só sugere ✅ ou ⚠️: o ❌ fica com uma pessoa."""
+    aceitar, recusar = medidas.get(str(Acao.ACEITAR)), medidas.get(str(Acao.RECUSAR))
+    if not aceitar or not recusar or not recusar["largura"] or not aceitar["largura"]:
+        return None
+    diferencas, olhar = [], []
+    if not _parece_botao(recusar):
+        diferencas.append("o rejeitar não tem fundo nem borda: não parece um botão")
+    elif _parece_botao(aceitar) and not _mesma_aparencia(aceitar, recusar):
+        diferencas.append("os dois têm cores ou formatos diferentes")
+    proporcao = recusar["largura"] * recusar["altura"] / (aceitar["largura"] * aceitar["altura"])
+    if proporcao < 0.8:
+        diferencas.append(f"o rejeitar ocupa {round(proporcao * 100)}% do espaço do aceitar")
+        if proporcao < 0.5:
+            olhar.append("bem menor")
+    if recusar["tamanho_da_letra"] < 0.85 * aceitar["tamanho_da_letra"]:
+        diferencas.append("a letra do rejeitar é menor")
+    # O que conta é a diferença: se os dois têm o mesmo contraste fraco, o rejeitar não está escondido.
+    contraste, do_aceitar = _contraste(recusar), _contraste(aceitar)
+    minimo = 3 if recusar["tamanho_da_letra"] >= 24 or recusar["tamanho_da_letra"] >= 18.6 and recusar["peso"] >= 700 else 4.5
+    if contraste is not None and contraste < minimo and (do_aceitar is None or contraste < 0.8 * do_aceitar):
+        diferencas.append(f"o texto do rejeitar tem pouco contraste com o fundo ({contraste:.1f}:1)")
+        olhar.append("difícil de ler")
+    distancia = _distancia(aceitar, recusar)
+    if distancia is None or distancia > max(2 * max(aceitar["altura"], recusar["altura"]), 40):
+        diferencas.append("o rejeitar fica longe do aceitar")
+        olhar.append("longe")
+    evidencias = [_descrever(aceitar), _descrever(recusar)]
+    if not diferencas:
+        return _item("B3", Conclusao.CONFORME, "Na tela, aceitar e rejeitar têm o mesmo formato, tamanho e cor.", evidencias)
+    ressalva = f" Pela sua regra, pode ser ❌ ({', '.join(olhar)}): confira na foto." if olhar else ""
+    return _item("B3", Conclusao.ATENCAO, f"Na tela, {'; '.join(diferencas)}.{ressalva}", evidencias)
+
+
+def _parece_botao(m: dict) -> bool:
+    fundo, borda = m["fundo"], m["borda"]
+    return fundo == "imagem" or bool(fundo) and _diferentes(fundo, m["atras"]) or bool(borda) and _diferentes(borda, m["atras"])
+
+
+def _mesma_aparencia(a: dict, b: dict) -> bool:
+    preenchido = lambda m: m["fundo"] == "imagem" or bool(m["fundo"]) and _diferentes(m["fundo"], m["atras"])
+    if preenchido(a) != preenchido(b):
+        return False
+    if preenchido(a):
+        return a["fundo"] == b["fundo"] == "imagem" or "imagem" not in (a["fundo"], b["fundo"]) and not _diferentes(a["fundo"], b["fundo"])
+    return bool(a["borda"] and b["borda"]) and not _diferentes(a["borda"], b["borda"])
+
+
+def _diferentes(c1: list, c2: list) -> bool:
+    return sum((x - y) ** 2 for x, y in zip(c1, c2)) ** 0.5 > 30
+
+
+def _contraste(m: dict) -> float | None:
+    fundo = m["fundo"] if m["fundo"] and m["fundo"] != "imagem" else m["atras"]
+    if m["fundo"] == "imagem" or not m["letra"]:
+        return None
+
+    def luz(c):
+        canais = [x / 255 for x in c]
+        return sum(p * (x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4) for p, x in zip((0.2126, 0.7152, 0.0722), canais))
+    claro, escuro = sorted((luz(m["letra"]), luz(fundo)), reverse=True)
+    return (claro + 0.05) / (escuro + 0.05)
+
+
+def _distancia(a: dict, b: dict) -> float | None:
+    """O espaço vazio entre os dois. None: estão em quadros diferentes da página."""
+    if a.get("quadro") != b.get("quadro"):
+        return None
+    dx = max(b["x"] - (a["x"] + a["largura"]), a["x"] - (b["x"] + b["largura"]), 0)
+    dy = max(b["y"] - (a["y"] + a["altura"]), a["y"] - (b["y"] + b["altura"]), 0)
+    return max(dx, dy)
+
+
+def _descrever(m: dict) -> str:
+    hexa = lambda c: "#{:02x}{:02x}{:02x}".format(*map(round, c))
+    fundo = "imagem" if m["fundo"] == "imagem" else hexa(m["fundo"]) if m["fundo"] and _diferentes(m["fundo"], m["atras"]) else "nenhum"
+    borda = hexa(m["borda"]) if m["borda"] else "nenhuma"
+    return (f"{m['texto']}: fundo {fundo}, borda {borda}, {round(m['largura'])} × {round(m['altura'])} px, "
+            f"letra de {m['tamanho_da_letra']:g} px")
+
+
+def avaliar_c1(antes: list[dict], depois: list[dict], guarda_a_escolha: re.Pattern | None = None) -> dict:
     existiam = {(c["nome"], c["dominio"]) for c in antes}
 
     def descrever(cookies):
         return [f"{c['nome']} ({c['dominio']}): {'já existia' if (c['nome'], c['dominio']) in existiam else 'novo'}" for c in cookies]
 
     certos = [c for c in depois if c["categoria"] not in (None, NECESSARIO, AMBIGUO)]
-    duvidosos = [c for c in depois if c["categoria"] in (None, AMBIGUO)]
+    # O cookie que nasce com a recusa e fala de consentimento guarda a própria recusa.
+    da_escolha = [c for c in depois if guarda_a_escolha and (c["nome"], c["dominio"]) not in existiam and guarda_a_escolha.search(c["nome"])]
+    duvidosos = [c for c in depois if c["categoria"] in (None, AMBIGUO) and c not in da_escolha]
     if certos:
         return _item("C1", Conclusao.NAO_CONFORME, "Há cookies não necessários depois da recusa.", descrever(certos))
     if duvidosos:
@@ -273,7 +550,7 @@ def _clicar(pagina, acao: Acao) -> str | None:
 
 def _abrir(pagina, url: str, f: Ferramentas) -> None:
     pagina.goto(url, wait_until="domcontentloaded", timeout=60_000)
-    pagina.wait_for_timeout(f.espera_ms)
+    f.esperar(pagina, f.espera_ms)
 
 
 def _sem_resposta(ids: tuple[str, ...], motivo: str) -> list[dict]:
@@ -286,6 +563,14 @@ def _item(id_: str, conclusao: Conclusao, justificativa: str, evidencias: list[s
 
 def _agora() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def localizar_chrome() -> Path | None:
+    """O Chrome que o WEC instala, na versão mais nova."""
+    cache = Path(os.environ.get("PUPPETEER_CACHE_DIR") or Path.home() / ".cache" / "puppeteer") / "chrome"
+    nomes = ("chrome.exe", "chrome", "Google Chrome for Testing")
+    achados = [p for nome in nomes for p in cache.glob(f"*/**/{nome}") if p.is_file()]
+    return max(achados, key=lambda p: [int(n) for n in re.findall(r"\d+", p.relative_to(cache).parts[0])], default=None)
 
 
 def tem_o_que_clicar(coleta: Path) -> list[str]:

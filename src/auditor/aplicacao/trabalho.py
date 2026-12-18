@@ -1,0 +1,261 @@
+"""O trabalho da pessoa: a auditoria aberta, as respostas e os textos mudados.
+
+É um dicionário simples, porque vai e volta do navegador, que o guarda. Nada fica
+guardado no servidor.
+"""
+
+from dataclasses import dataclass
+from datetime import date
+from functools import cached_property
+from urllib.parse import urlsplit
+
+from ..banner import CONSENTIMENTO_TACITO, _procurar
+from ..bloqueio import DADOS, Bloqueio, gerar_bloqueio, trecho_do_banner
+from ..normalizador import dominio_registravel
+from ..rascunho import (
+    NOMES, OPCIONAIS, RISCOS, SECOES, Preenchimento, RascunhoIndisponivel, categorias_dos_rastreadores, categorias_opcionais,
+    chave_do_cookie, conferir_coleta, descrever, gerar_politica, textos_padrao, versao_da_escolha,
+)
+from . import pendencias as regras_das_pendencias
+from .achados import contar_achados
+from .dados_pessoais import avaliar_conteudos
+from .pendencias import CONFERIR, DEFINIR, PREENCHER, RESPONDIDA, SIM, Pendencia
+from .quesitos import listar_quesitos
+from .recursos import (
+    a_classificar, categoria, categorias_presentes, conhecidos, necessarios_classificados, opcionais_classificados,
+)
+
+FORMATO, VERSAO = "auditor-cookies-trabalho", 1
+EXEMPLO = DADOS / "aplicacao" / "exemplo.json"
+SO_PARA_A_SECAO = {
+    "secao.responsavel": ("orgao", "encarregado"), "secao.direitos": ("direitos",), "secao.exterior": ("exterior",),
+}
+TIPOS_DE_PENDENCIA = (PREENCHER, DEFINIR, CONFERIR)
+
+
+class ArquivoNaoReconhecido(ValueError):
+    """A mensagem aparece na tela: precisa dizer o que fazer."""
+
+
+def abrir(conteudo: object) -> dict:
+    """Recebe um resultado de auditoria ou um trabalho salvo e devolve o trabalho."""
+    if not isinstance(conteudo, dict):
+        raise ArquivoNaoReconhecido("Este arquivo não é uma auditoria nem um trabalho salvo. Escolha outro.")
+    if conteudo.get("formato") == FORMATO:
+        if conteudo.get("versao") != VERSAO:
+            raise ArquivoNaoReconhecido("Este trabalho foi salvo por outra versão da ferramenta e não abre nesta.")
+        trabalho = {
+            "formato": FORMATO, "versao": VERSAO, "exemplo": conteudo.get("exemplo") is True,
+            "auditoria": conteudo.get("auditoria"),
+            "respostas": _textos(conteudo.get("respostas")),
+            "situacoes": _situacoes(conteudo.get("situacoes")),
+            "textos": _textos(conteudo.get("textos")),
+            "ocultos": _lista(conteudo.get("ocultos")),
+        }
+    elif "targetUrl" in conteudo:
+        raise ArquivoNaoReconhecido(
+            "Este é o registro bruto da visita ao site. Abra o arquivo de resultado, que a auditoria grava depois dele."
+        )
+    else:
+        trabalho = {
+            "formato": FORMATO, "versao": VERSAO, "exemplo": False, "auditoria": conteudo,
+            "respostas": {}, "situacoes": {}, "textos": {}, "ocultos": [],
+        }
+    _conferir_auditoria(trabalho["auditoria"])
+    return trabalho
+
+
+def _conferir_auditoria(auditoria: object) -> None:
+    listas = ("itens", "cookies", "local_storage", "rastreadores")
+    if not isinstance(auditoria, dict) or any(not isinstance(auditoria.get(c), list) for c in listas) or any(
+        not isinstance(auditoria.get(c), dict) for c in ("site", "coleta")
+    ):
+        raise ArquivoNaoReconhecido("Este arquivo não é uma auditoria nem um trabalho salvo. Escolha outro.")
+    try:
+        conferir_coleta(auditoria)
+    except RascunhoIndisponivel as erro:
+        raise ArquivoNaoReconhecido(
+            "Esta auditoria ficou incompleta, e a política sairia com cookies faltando. " + str(erro)
+        ) from erro
+
+
+def _textos(valor: object) -> dict[str, str]:
+    return {str(k): v for k, v in valor.items() if isinstance(v, str)} if isinstance(valor, dict) else {}
+
+
+def _lista(valor: object) -> list[str]:
+    return sorted({v for v in valor if isinstance(v, str)}) if isinstance(valor, list) else []
+
+
+def _situacoes(valor: object) -> dict[str, dict]:
+    if not isinstance(valor, dict):
+        return {}
+    return {
+        str(k): {"situacao": str(v.get("situacao", ""))}
+        for k, v in valor.items() if isinstance(v, dict)
+    }
+
+
+@dataclass(frozen=True)
+class Trabalho:
+    """Calcula tudo o que as telas mostram a partir do que a pessoa já fez."""
+
+    auditoria: dict
+    respostas: dict[str, str]
+    situacoes: dict[str, dict]
+    textos: dict[str, str]
+    exemplo: bool = False
+    ocultos: frozenset[str] = frozenset()
+
+    @classmethod
+    def de(cls, conteudo: object) -> "Trabalho":
+        t = abrir(conteudo)
+        return cls(t["auditoria"], t["respostas"], t["situacoes"], t["textos"], t["exemplo"], frozenset(t["ocultos"]))
+
+    @cached_property
+    def site(self) -> str:
+        return urlsplit(self.auditoria["site"]["url_final"]).hostname or ""
+
+    @cached_property
+    def dados(self) -> dict:
+        """A auditoria com as classificações que a pessoa fez ou, até ela confirmar, com as sugeridas."""
+        necessarios = [
+            {"nome": r.nome, "categoria": c} for r in a_classificar(self.auditoria)
+            if (c := categoria(r, self.respostas)) and c not in OPCIONAIS
+        ]
+        dados = self.auditoria | {
+            "servicos_classificados": [{"nome": s["nome"], "categoria": s["categoria"]} for s in self.servicos] + necessarios}
+
+        def tipo(c: dict) -> str | None:
+            resposta = self.respostas.get(f"{chave_do_cookie(c)}.categoria")
+            return resposta or (c["categoria"] if c["categoria"] in NOMES else descrever(c, dados).get("categoria") or c["categoria"])
+
+        categorias = set(categorias_presentes(self.auditoria, self.respostas))
+        if self.sem_classificacao:  # enquanto falta responder, vale também o que a auditoria suspeita
+            categorias |= categorias_dos_rastreadores(self.auditoria)
+        return dados | {
+            "cookies": [c | {"categoria": tipo(c)} for c in self.auditoria["cookies"]],
+            "categorias_dos_recursos": sorted(categorias),
+        }
+
+    @cached_property
+    def categorias(self) -> list[str]:
+        return categorias_opcionais(self.dados)
+
+    @cached_property
+    def _todas(self) -> list[Pendencia]:
+        return regras_das_pendencias.listar(self.auditoria, self.dados, self.respostas)
+
+    @cached_property
+    def pendencias(self) -> list[Pendencia]:
+        """Não cobra resposta para uma parte que não vai aparecer."""
+        dispensadas = {id_ for secao in self.ocultos for id_ in SO_PARA_A_SECAO.get(secao, ())}
+        return [p for p in self._todas if p.id not in dispensadas]
+
+    def situacao(self, p: Pendencia) -> str:
+        return regras_das_pendencias.situacao(p, self.respostas, self.situacoes)
+
+    @cached_property
+    def faltam(self) -> list[Pendencia]:
+        return [p for p in self.pendencias if self.situacao(p) != RESPONDIDA]
+
+    @property
+    def completo(self) -> bool:
+        return not self.faltam
+
+    @cached_property
+    def preenchimento(self) -> Preenchimento:
+        """Só o que vale agora: um campo escondido não entra no documento."""
+        respostas = {}
+        for p in self._todas:
+            for c in regras_das_pendencias.visiveis(p, self.respostas):
+                valor = self.respostas.get(c.id, "").strip()
+                if c.tipo in ("endereco", "canal") and "@" not in valor:
+                    valor = regras_das_pendencias.normalizar_endereco(valor)
+                elif c.tipo == "data":
+                    valor = _data_por_extenso(valor)
+                if valor:
+                    respostas[c.id] = valor
+        if respostas.get("politica.mesma") == SIM and "privacidade.endereco" in respostas:
+            respostas["politica.endereco"] = respostas["privacidade.endereco"]
+        return Preenchimento(respostas, self.textos, self.ocultos)
+
+    @cached_property
+    def servicos(self) -> list[dict]:
+        """O que o código segura neste site: lista conhecida mais o que a pessoa classificou."""
+        return conhecidos(self.auditoria) + opcionais_classificados(self.auditoria, self.respostas)
+
+    @cached_property
+    def sem_classificacao(self) -> list:
+        return [r for r in a_classificar(self.auditoria)
+                if not categoria(r, self.respostas)]
+
+    @cached_property
+    def bloqueio(self) -> Bloqueio:
+        return gerar_bloqueio(
+            self.categorias, [h for r in self.sem_classificacao for h in r.hosts], dominio_registravel(self.site),
+            necessarios_classificados(self.auditoria, self.respostas),
+            tuple(opcionais_classificados(self.auditoria, self.respostas)),
+            versao_da_escolha(self.dados, self.preenchimento),
+        )
+
+    @cached_property
+    def banner(self) -> str:
+        return trecho_do_banner(self.dados, self.preenchimento) if self.categorias else ""
+
+    def politica(self, quadro: str = "") -> str:
+        return gerar_politica(self.dados, bool(self.categorias), self.preenchimento, quadro)
+
+    @cached_property
+    def avisos_de_texto(self) -> dict[str, str]:
+        """Textos mudados que criam um problema que a auditoria apontaria."""
+        avisos = {}
+        for chave in self.textos_editaveis:
+            texto = self.preenchimento.texto(chave, "")
+            if chave.startswith(("banner.", "categoria.")) and (trecho := _procurar(CONSENTIMENTO_TACITO, texto)):
+                avisos[chave] = (
+                    f"O trecho “{trecho}” trata continuar navegando como um “sim”. Pela LGPD, isso não vale como "
+                    "consentimento. Reescreva."
+                )
+        return avisos
+
+    @cached_property
+    def textos_editaveis(self) -> dict[str, str]:
+        return textos_padrao(self.dados)
+
+
+def visao(trabalho: Trabalho) -> dict:
+    """Tudo o que as telas precisam, já calculado."""
+    contagem = {
+        tipo: {
+            "total": sum(p.tipo == tipo for p in trabalho.pendencias),
+            "faltam": sum(p.tipo == tipo for p in trabalho.faltam),
+        }
+        for tipo in TIPOS_DE_PENDENCIA
+    }
+    return {
+        "site": trabalho.site,
+        "achados": contar_achados(trabalho.auditoria),
+        "pendencias": [regras_das_pendencias.em_json(p, trabalho.respostas, trabalho.situacoes) for p in trabalho.pendencias],
+        "contagem": contagem,
+        "completo": trabalho.completo,
+        "com_banner": bool(trabalho.categorias),
+        "categorias": [{"id": c, "nome": OPCIONAIS[c][0]} for c in trabalho.categorias],
+        "textos": trabalho.textos_editaveis,
+        "avisos_de_texto": trabalho.avisos_de_texto,
+        "secoes": [{"id": id_, "nome": nome} for id_, nome in SECOES.items()],
+        "riscos": RISCOS,
+        "quesitos": listar_quesitos(trabalho.auditoria),
+        "conteudos": avaliar_conteudos(trabalho.dados, trabalho.preenchimento),
+        "banner": trabalho.banner,
+        "politica": trabalho.politica(),
+        "servicos": [{"nome": s["nome"], "categoria": s["categoria"]} for s in trabalho.servicos],
+        "sem_classificacao": [r.nome for r in trabalho.sem_classificacao],
+    }
+
+
+def _data_por_extenso(valor: str) -> str:
+    try:
+        return date.fromisoformat(valor).strftime("%d/%m/%Y")
+    except ValueError:
+        return ""

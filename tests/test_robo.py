@@ -1,6 +1,7 @@
 """O robô é testado em páginas inventadas, servidas neste computador."""
 
 import json
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -72,7 +73,7 @@ def ferramentas():
         def novo_contexto():
             contexto = navegador.new_context()
             # Nada sai do computador: o endereço do Google recebe uma resposta vazia.
-            contexto.route("https://**", lambda r: r.fulfill(body=""))
+            contexto.route(re.compile("^https://"), lambda r: r.fulfill(body=""))
             return contexto
 
         categoria = {"_ga": "desempenho", "escolha": "necessario"}

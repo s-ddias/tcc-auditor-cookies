@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prévia do banner</title>
+<style>
+body { margin: 0; background: #fff; font: 16px/1.5 system-ui, sans-serif; }
+.faixa { height: 56px; background: #9fb0bd; }
+.linhas { padding: 24px; display: grid; gap: 14px; }
+.linhas i { display: block; height: 14px; border-radius: 7px; background: #edf1f4; }
+.linhas i:first-child { height: 28px; width: 45%; background: #dfe5ea; }
+.linhas i:nth-child(4n) { width: 70%; }
+</style>
+</head>
+<body>
+<div aria-hidden="true"><div class="faixa"></div><div class="linhas"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+<div id="alvo"></div>
+</body>
+</html>

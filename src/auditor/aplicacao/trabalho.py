@@ -4,22 +4,23 @@
 guardado no servidor.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from functools import cached_property
 from urllib.parse import urlsplit
 
 from ..banner import CONSENTIMENTO_TACITO, _procurar
 from ..bloqueio import DADOS, Bloqueio, gerar_bloqueio, trecho_do_banner
+from ..cores import PADRAO, avisos, completar, validas
 from ..normalizador import dominio_registravel
 from ..rascunho import (
-    NOMES, OPCIONAIS, RISCOS, SECOES, Preenchimento, RascunhoIndisponivel, categorias_dos_rastreadores, categorias_opcionais,
+    NOMES, OPCIONAIS, PODE_ESCONDER, Preenchimento, RascunhoIndisponivel, categorias_dos_rastreadores, categorias_opcionais,
     chave_do_cookie, conferir_coleta, descrever, gerar_politica, textos_padrao, versao_da_escolha,
 )
 from . import pendencias as regras_das_pendencias
-from .achados import contar_achados
 from .dados_pessoais import avaliar_conteudos
-from .pendencias import CONFERIR, DEFINIR, PREENCHER, RESPONDIDA, SIM, Pendencia
+from .encontrados import listar_cookies, montar_pontos, resumir_partes
+from .pendencias import CONFERIR, RESPONDER, RESPONDIDA, SIM, Pendencia
 from .quesitos import NAO_AVALIA, dados_da_politica, listar_quesitos, resumir_aviso
 from .recursos import (
     a_classificar, categoria, categorias_presentes, conhecidos, necessarios_classificados, opcionais_classificados,
@@ -27,10 +28,7 @@ from .recursos import (
 
 FORMATO, VERSAO = "auditor-cookies-trabalho", 1
 EXEMPLO = DADOS / "aplicacao" / "exemplo.json"
-SO_PARA_A_SECAO = {
-    "secao.responsavel": ("orgao", "encarregado"), "secao.direitos": ("direitos",), "secao.exterior": ("exterior",),
-}
-TIPOS_DE_PENDENCIA = (PREENCHER, DEFINIR, CONFERIR)
+TIPOS_DE_PENDENCIA = (RESPONDER, CONFERIR)
 
 
 class ArquivoNaoReconhecido(ValueError):
@@ -50,7 +48,8 @@ def abrir(conteudo: object) -> dict:
             "respostas": _textos(conteudo.get("respostas")),
             "situacoes": _situacoes(conteudo.get("situacoes")),
             "textos": _textos(conteudo.get("textos")),
-            "ocultos": _lista(conteudo.get("ocultos")),
+            "ocultos": [x for x in _lista(conteudo.get("ocultos")) if x in PODE_ESCONDER],
+            "cores": validas(conteudo.get("cores")),
         }
     elif "targetUrl" in conteudo:
         raise ArquivoNaoReconhecido(
@@ -59,7 +58,7 @@ def abrir(conteudo: object) -> dict:
     else:
         trabalho = {
             "formato": FORMATO, "versao": VERSAO, "exemplo": False, "auditoria": conteudo,
-            "respostas": {}, "situacoes": {}, "textos": {}, "ocultos": [],
+            "respostas": {}, "situacoes": {}, "textos": {}, "ocultos": [], "cores": {},
         }
     _conferir_auditoria(trabalho["auditoria"])
     return trabalho
@@ -106,11 +105,12 @@ class Trabalho:
     textos: dict[str, str]
     exemplo: bool = False
     ocultos: frozenset[str] = frozenset()
+    cores: dict[str, str] = field(default_factory=dict)
 
     @classmethod
     def de(cls, conteudo: object) -> "Trabalho":
         t = abrir(conteudo)
-        return cls(t["auditoria"], t["respostas"], t["situacoes"], t["textos"], t["exemplo"], frozenset(t["ocultos"]))
+        return cls(t["auditoria"], t["respostas"], t["situacoes"], t["textos"], t["exemplo"], frozenset(t["ocultos"]), t["cores"])
 
     @cached_property
     def site(self) -> str:
@@ -143,14 +143,8 @@ class Trabalho:
         return categorias_opcionais(self.dados)
 
     @cached_property
-    def _todas(self) -> list[Pendencia]:
-        return regras_das_pendencias.listar(self.auditoria, self.dados, self.respostas)
-
-    @cached_property
     def pendencias(self) -> list[Pendencia]:
-        """Não cobra resposta para uma parte que não vai aparecer."""
-        dispensadas = {id_ for secao in self.ocultos for id_ in SO_PARA_A_SECAO.get(secao, ())}
-        return [p for p in self._todas if p.id not in dispensadas]
+        return regras_das_pendencias.listar(self.auditoria, self.dados, self.respostas)
 
     def situacao(self, p: Pendencia) -> str:
         return regras_das_pendencias.situacao(p, self.respostas, self.situacoes)
@@ -167,7 +161,7 @@ class Trabalho:
     def preenchimento(self) -> Preenchimento:
         """Só o que vale agora: um campo escondido não entra no documento."""
         respostas = {}
-        for p in self._todas:
+        for p in self.pendencias:
             for c in regras_das_pendencias.visiveis(p, self.respostas):
                 valor = self.respostas.get(c.id, "").strip()
                 if c.tipo in ("endereco", "canal") and "@" not in valor:
@@ -178,7 +172,7 @@ class Trabalho:
                     respostas[c.id] = valor
         if respostas.get("politica.mesma") == SIM and "privacidade.endereco" in respostas:
             respostas["politica.endereco"] = respostas["privacidade.endereco"]
-        return Preenchimento(respostas, self.textos, self.ocultos)
+        return Preenchimento(respostas, self.textos, self.ocultos, self.cores)
 
     @cached_property
     def servicos(self) -> list[dict]:
@@ -233,9 +227,12 @@ def visao(trabalho: Trabalho) -> dict:
         }
         for tipo in TIPOS_DE_PENDENCIA
     }
+    quesitos = listar_quesitos(trabalho.auditoria)
     return {
         "site": trabalho.site,
-        "achados": contar_achados(trabalho.auditoria),
+        "partes": resumir_partes(trabalho.auditoria, quesitos),
+        "pontos": montar_pontos(trabalho.auditoria, quesitos, bool(trabalho.categorias)),
+        "cookies": listar_cookies(trabalho.dados, trabalho.preenchimento),
         "pendencias": [regras_das_pendencias.em_json(p, trabalho.respostas, trabalho.situacoes) for p in trabalho.pendencias],
         "contagem": contagem,
         "completo": trabalho.completo,
@@ -243,9 +240,11 @@ def visao(trabalho: Trabalho) -> dict:
         "categorias": [{"id": c, "nome": OPCIONAIS[c][0]} for c in trabalho.categorias],
         "textos": trabalho.textos_editaveis,
         "avisos_de_texto": trabalho.avisos_de_texto,
-        "secoes": [{"id": id_, "nome": nome} for id_, nome in SECOES.items()],
-        "riscos": RISCOS,
-        "quesitos": listar_quesitos(trabalho.auditoria),
+        "cores": completar(trabalho.cores),
+        "cor_padrao": PADRAO,
+        "avisos_de_cor": avisos(trabalho.cores),
+        "pode_esconder": PODE_ESCONDER,
+        "quesitos": quesitos,
         "resumo_do_aviso": resumir_aviso(trabalho.auditoria),
         "dados_da_politica": dados_da_politica(trabalho.auditoria),
         "nao_avalia": [{"titulo": titulo, "porque": porque} for titulo, porque in NAO_AVALIA],

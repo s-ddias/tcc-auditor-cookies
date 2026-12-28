@@ -15,6 +15,7 @@ from html import escape
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from .cores import completar, letra
 from .fornecedores import buscar_dominio, buscar_prazos
 from .normalizador import Situacao
 from .regras import AMBIGUO, DESEMPENHO, NECESSARIO, PUBLICIDADE
@@ -41,7 +42,7 @@ SEM_OPCIONAIS = {
 # LGPD, art. 8º, § 6º, e art. 9º, § 2º: o aviso é para mudança que afeta a pessoa, não para correção de texto.
 MUDANCAS = (
     "A data no início da página mostra a última mudança. Correções de texto mudam só a data.",
-    "O aviso de cookies volta a aparecer, e pedimos a sua escolha de novo, só quando mudar algo que afeta você: para que "
+    "O banner de cookies volta a aparecer, e pedimos a sua escolha de novo, só quando mudar algo que afeta você: para que "
     "usamos os dados, por quanto tempo, com quem eles são compartilhados ou quem é o responsável.",
     "Quando mudar algo que afeta você, vamos avisar na página inicial do site: para que usamos os dados, por quanto tempo, "
     "com quem eles são compartilhados ou quem é o responsável.",
@@ -79,7 +80,8 @@ class Preenchimento:
 
     respostas: Mapping[str, str] = field(default_factory=dict)
     textos: Mapping[str, str] = field(default_factory=dict)
-    ocultos: frozenset[str] = frozenset()  # o que a pessoa escolheu não exibir: ids de textos_padrao ou de SECOES
+    ocultos: frozenset[str] = frozenset()  # o que a pessoa escolheu não exibir: ids de PODE_ESCONDER
+    cores: Mapping[str, str] = field(default_factory=dict)  # dos botões do banner, já conferidas
 
     def resposta(self, chave: str, marca: str) -> str:
         return self.respostas.get(chave, "").strip() or marca
@@ -113,33 +115,13 @@ def gravar_rascunhos(dados: dict, pasta: Path) -> list[Path]:
     return [pasta / nome for nome in arquivos]
 
 
-# Partes da política que não são só texto
-SECOES = {
-    "secao.responsavel": "Quem é responsável e o encarregado", "secao.cookies": "Lista de cookies",
-    "secao.outras-tecnologias": "Outras tecnologias", "secao.compartilhamento": "Com quem os dados são compartilhados",
-    "secao.exterior": "Envio de dados para fora do Brasil", "secao.escolhas": "Botões para mudar de ideia",
-    "secao.direitos": "Seus direitos e como fazer um pedido",
-}
-# O que a lei ou o Guia pede de cada parte. Quem não está aqui só ajuda a leitura.
-RISCOS = {
-    "banner.texto": "Sem explicação, a permissão pode não valer: ela precisa ser informada (LGPD, art. 5º, XII, e art. 9º, § 1º).",
-    "banner.link": "O Guia da ANPD recomenda um link fácil para a pessoa se informar e exercer os direitos (p. 31).",
-    "politica.escolhas": "A pessoa precisa saber que pode voltar atrás, de graça e com facilidade (LGPD, art. 8º, § 5º).",
-    "politica.navegador": "O Guia da ANPD recomenda explicar como bloquear cookies pelo navegador (p. 32).",
-    "politica.direitos": "A política precisa citar os direitos da pessoa (LGPD, art. 9º, VII).",
-    "politica.mudancas": "Mudança no uso dos dados precisa ser informada com destaque (LGPD, art. 8º, § 6º, e art. 9º, § 2º).",
-    "politica.o-que-mudou": "Se houver mudança no uso dos dados, ela precisa ser dita com destaque (LGPD, art. 8º, § 6º).",
-    "secao.responsavel": "A lei pede quem é o órgão e como falar com ele e com o encarregado (LGPD, art. 9º, III e IV, e art. 41, § 1º).",
-    "secao.cookies": "A lei pede a finalidade, a forma e a duração do uso dos dados (LGPD, art. 9º, I e II).",
-    "secao.outras-tecnologias": "A pessoa não fica sabendo de outras formas de uso dos dados dela (LGPD, art. 9º, I e II).",
-    "secao.compartilhamento": "A lei pede com quem os dados são compartilhados e para quê (LGPD, art. 9º, V).",
-    "secao.exterior": "A ANPD pede informação clara sobre a transferência de dados para fora do país (Resolução CD/ANPD nº 19/2024, art. 17).",
-    "secao.escolhas": "Voltar atrás precisa ser fácil (LGPD, art. 8º, § 5º). O botão “Preferências de cookies” continua no site.",
-    "secao.direitos": "A lei pede os direitos da pessoa e o caminho para exercê-los (LGPD, art. 9º, VII, e art. 18).",
-} | {
-    f"categoria.{c}": "O Guia da ANPD recomenda explicar cada tipo de cookie de forma simples (p. 31)." for c in NOMES
-} | {
-    f"recusar.{c}": "A pessoa tem direito de saber o que acontece se recusar (LGPD, art. 18, VIII)." for c in OPCIONAIS
+# O que a pessoa pode não exibir: só o que a lei e o Guia da ANPD não pedem (19/12/2026).
+PODE_ESCONDER = {
+    "banner.titulo": "O texto principal continua no banner.",
+    "politica.resumo": "É um texto de apoio à leitura.",
+    "politica.o-que-sao": "É um texto de apoio à leitura.",
+    "politica.compartilhamento": "A tabela com as empresas continua na política.",
+    "politica.o-que-mudou": "Se mudar o uso dos dados, volte a exibir: a mudança precisa ser dita com destaque (LGPD, art. 8º, § 6º).",
 }
 
 
@@ -226,12 +208,17 @@ def gerar_banner(dados: dict, p: Preenchimento = VAZIO) -> str:
         <span><strong>{OPCIONAIS[chave][0]}.</strong> {textos[f"categoria.{chave}"]}</span></label>"""
         for chave in categorias_opcionais(dados)
     )
+    cores = completar(p.cores)
     modelo = _MODELO_BANNER
-    for texto, linha in _LINHAS_DO_BANNER.items():
-        if not textos.get(texto):
-            modelo = modelo.replace(linha, "")
+    if not textos.get("banner.titulo"):  # a pessoa escolheu não exibir
+        modelo = modelo.replace('  <p class="bc-titulo">@@TITULO@@</p>\n', "")
     for marca, valor in {
         "@@AVISO@@": AVISO,
+        "@@REJEITAR@@": "" if cores["rejeitar"] == cores["aceitar"] else (
+            f"#bc-rejeitar {{ border-color: {cores['rejeitar']}; background: {cores['rejeitar']}; color: {letra(cores['rejeitar'])}; }}\n"),
+        "@@ACEITAR@@": cores["aceitar"],
+        "@@LETRA@@": letra(cores["aceitar"]),
+        "@@CONTORNO@@": cores["contorno"],
         "@@OPCOES@@": opcoes,
         "@@NECESSARIOS@@": textos["categoria.necessario"],
         "@@TITULO@@": textos.get("banner.titulo", ""),
@@ -287,13 +274,6 @@ def categorias_dos_rastreadores(dados: dict) -> set[str]:
         {DESEMPENHO} if conclusoes["A3"] or conclusoes["A4"] else set())
 
 
-# O que sai inteiro do banner quando a pessoa escolhe não exibir
-_LINHAS_DO_BANNER = {
-    "banner.titulo": '  <p class="bc-titulo">@@TITULO@@</p>\n',
-    "banner.texto": "  <p>@@TEXTO@@</p>\n",
-    "banner.link": '  <p><a href="@@POLITICA@@">@@LINK@@</a></p>\n',
-}
-
 _MODELO_BANNER = """<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -304,7 +284,7 @@ _MODELO_BANNER = """<!DOCTYPE html>
 <body style="font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto 22rem; padding: 0 1rem; color: #1f2933">
 <h1>Rascunho de banner de cookies</h1>
 <p><strong>@@AVISO@@</strong></p>
-<p>O aviso aparece embaixo desta página, como apareceria no site. Teste os botões.</p>
+<p>O banner aparece embaixo desta página, como apareceria no site. Teste os botões.</p>
 <h2>Para a equipe técnica</h2>
 <ol>
 <li>Copie o trecho entre "INÍCIO DO BANNER" e "FIM DO BANNER" para o fim do <code>body</code> do site.</li>
@@ -335,22 +315,22 @@ document.addEventListener("consentimento-cookies", (e) => {
 .bc-caixa p { margin: 0 0 .75rem; }
 .bc-caixa .bc-titulo { font-size: 1.125rem; font-weight: 700; line-height: 1.3; margin-bottom: .5rem; }
 .bc-caixa .bc-mudou { border-left: 4px solid #f0a500; padding-left: .75rem; }
-.bc-caixa a { color: #0b5c8a; }
+.bc-caixa a { color: @@CONTORNO@@; }
 .bc-botoes { display: flex; flex-direction: column; gap: .5rem; }
-.bc-botao { width: 100%; min-height: 46px; margin: 0; padding: .5rem 1rem; border: 2px solid #0b5c8a; border-radius: 8px;
-  background: #0b5c8a; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-.bc-botao-claro { background: #fff; color: #0b5c8a; }
-.bc-opcao { display: flex; gap: .6rem; align-items: flex-start; margin: 0 0 .6rem; }
+.bc-botao { width: 100%; min-height: 46px; margin: 0; padding: .5rem 1rem; border: 2px solid @@ACEITAR@@; border-radius: 8px;
+  background: @@ACEITAR@@; color: @@LETRA@@; font: inherit; font-weight: 600; cursor: pointer; }
+.bc-botao-claro { border-color: @@CONTORNO@@; background: #fff; color: @@CONTORNO@@; }
+@@REJEITAR@@.bc-opcao { display: flex; gap: .6rem; align-items: flex-start; margin: 0 0 .6rem; }
 .bc-opcao input { width: 1.2rem; height: 1.2rem; margin-top: .15rem; flex: none; }
 .bc-caixa :focus-visible, .bc-reabrir:focus-visible { outline: 3px solid #f0a500; outline-offset: 2px; }
 .bc-reabrir { position: fixed; left: 1rem; bottom: 1rem; z-index: 9998; min-height: 44px; padding: .4rem .9rem;
-  border: 1px solid #0b5c8a; border-radius: 4px; background: #fff; color: #0b5c8a; font: inherit; cursor: pointer; }
+  border: 1px solid @@CONTORNO@@; border-radius: 4px; background: #fff; color: @@CONTORNO@@; font: inherit; cursor: pointer; }
 .bc-reabrir[hidden] { display: none; }
 @media (max-width: 30rem) {
   .bc-caixa { left: .5rem; bottom: .5rem; width: calc(100vw - 1rem); max-height: calc(100vh - 1rem); padding: 1rem; }
 }
 </style>
-<div id="banner-cookies" class="bc-caixa" role="region" aria-label="Aviso de cookies">
+<div id="banner-cookies" class="bc-caixa" role="region" aria-label="Banner de cookies">
   <p class="bc-titulo">@@TITULO@@</p>
   <p id="bc-mudou" class="bc-mudou" hidden>Mudamos a forma de usar os dados. Por isso, pedimos a sua escolha de novo.
     <a href="@@POLITICA@@#mudancas">Veja o que mudou</a></p>
@@ -384,7 +364,7 @@ document.addEventListener("consentimento-cookies", (e) => {
     try { return par ? JSON.parse(decodeURIComponent(par.slice(NOME.length + 1))) : null; }
     catch { return null; }
   }
-  // A escolha feita para esta versão do aviso.
+  // A escolha feita para esta versão do banner.
   function valida() {
     const escolha = ler();
     return escolha && escolha.versao === VERSAO ? escolha : null;
@@ -466,7 +446,7 @@ def gerar_politica(
          _paragrafos(textos["politica.mudancas"])
          + ("<h3>O que mudou</h3>" + _paragrafos(textos["politica.o-que-mudou"]) if textos["politica.o-que-mudou"] else "")),
     ]
-    secoes = [s for s in secoes if s[2] and f"secao.{s[0]}" not in p.ocultos]
+    secoes = [s for s in secoes if s[2]]
     sumario = "".join(f'<li><a href="#{id_}">{titulo}</a></li>' for id_, titulo, _ in secoes)
     partes = [
         _antes_de_publicar(com_banner) if quadro is None else quadro,
@@ -571,7 +551,7 @@ def _cookies_usados(
             f"<h3>{OPCIONAIS[chave][0]}</h3>",
             _paragrafos(textos[f"categoria.{chave}"]),
             f"<p>Só são usados com a sua permissão. {base(chave)}</p>",
-            f"<p><strong>Se você recusar:</strong> {escape(recusa)}</p>" if (recusa := textos[f"recusar.{chave}"]) else "",
+            f"<p><strong>Se você recusar:</strong> {escape(textos[f'recusar.{chave}'])}</p>",
             _tabela(grupos[chave], p, dados) if chave in grupos
             else "<p>Não gravam cookies, mas enviam dados da visita a terceiros.</p>",
         ]
@@ -740,12 +720,10 @@ def _exterior(dados: dict, p: Preenchimento) -> str:
             r("protecao", g["protecao_sugerida"]) if caso == ENVIO else "A da política da empresa",
             ("Ler", g["link"]) if g["link"] else "",
         ])
-    detalhe = "" if "secao.compartilhamento" in p.ocultos else (
-        " O que cada uma recebe, para quê e por quanto tempo está na seção "
-        '<a href="#compartilhamento">Com quem os dados são compartilhados</a>.')
     duvida = " ou não dizem onde ficam" if any(p.resposta(f"{g['chave']}.pais", "") == SEM_PAIS for g in fora) else ""
     return (
-        f"<p>Estas empresas ficam fora do Brasil{duvida}.{detalhe}</p>"
+        f"<p>Estas empresas ficam fora do Brasil{duvida}. O que cada uma recebe, para quê e por quanto tempo está na seção "
+        '<a href="#compartilhamento">Com quem os dados são compartilhados</a>.</p>'
         + _montar_tabela(["Empresa", "País", "Como os dados chegam lá", "Proteção", "Política da empresa"], linhas)
     )
 
@@ -764,8 +742,6 @@ def _escolhas(ha_pendentes: bool, com_banner: bool, textos: dict) -> str:
 
 
 def _navegador(textos: dict) -> str:
-    if not textos["politica.navegador"]:
-        return ""
     links = "".join(f'<li><a href="{url}">{nome}</a></li>' for nome, url in NAVEGADORES.items())
     return _paragrafos(textos["politica.navegador"]) + f"<p>Veja como fazer:</p><ul>{links}</ul>"
 
@@ -861,7 +837,7 @@ def _tabela(
         colunas.append("Categoria sugerida")
     if com_banner:  # o próprio banner grava a escolha
         linhas.append([
-            COOKIE_DO_BANNER, "Guarda a sua escolha sobre cookies.", "Os tipos que você aceitou ou recusou e a versão do aviso.",
+            COOKIE_DO_BANNER, "Guarda a sua escolha sobre cookies.", "Os tipos que você aceitou ou recusou e a versão do banner.",
             "Este site (próprio)", f"{_dias_da_escolha(p)} dias",
         ])
     if not linhas:

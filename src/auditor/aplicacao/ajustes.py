@@ -41,6 +41,6 @@ def _ajustar(auditoria: dict, item: dict) -> dict:
         so_necessarios = all(conclusoes.get(a) == Conclusao.CONFORME for a in ("A1", "A2", "A3", "A4"))
         return item | {
             "conclusao": Conclusao.ATENCAO if so_necessarios else Conclusao.NAO_CONFORME,
-            "justificativa": "O texto do aviso trata continuar no site como um “sim”.", "evidencias": [f"trecho: {trecho}"],
+            "justificativa": "O texto do banner trata continuar no site como um “sim”.", "evidencias": [f"trecho: {trecho}"],
             "sugestao": True}
     return item

@@ -1,7 +1,7 @@
 import { agora, el, moldura, semBanner } from "./base.js";
 
 const BANNER = [
-  ["banner.titulo", "Título", 1], ["banner.texto", "Texto do aviso", 4], ["banner.link", "Nome do link para a política", 1],
+  ["banner.titulo", "Título", 1], ["banner.texto", "Texto do banner", 4], ["banner.link", "Nome do link para a política", 1],
 ];
 const CATEGORIAS = {
   "categoria.necessario": "Explicação dos necessários", "categoria.funcionalidade": "Explicação dos de funcionalidade",
@@ -55,6 +55,7 @@ export function telaTextos(app, tela) {
       caixa.textContent = app.visao.avisos_de_texto[id] ?? "";
       caixa.hidden = !caixa.textContent;
     }
+    mostrarAvisosDeCor();
   }
   quadro.addEventListener("load", () => {
     const pagina = quadro.contentDocument;
@@ -90,7 +91,7 @@ export function telaTextos(app, tela) {
     }, "Voltar ao texto original");
     const aviso = el("p", { classe: "erro", role: "alert", hidden: true });
     avisos.set(id, aviso);
-    const ocultar = naoExibir(id, rotulo, (escondido) => { entrada.disabled = escondido; });
+    const ocultar = id in app.visao.pode_esconder ? naoExibir(id, rotulo, (escondido) => { entrada.disabled = escondido; }) : null;
     let espera;
     const gravar = () => {
       const mudou = entrada.value.trim() !== "" && entrada.value !== original;
@@ -111,16 +112,16 @@ export function telaTextos(app, tela) {
       descobrir(entrada);
     });
     return el("div", { classe: "campo" },
-      el("div", { classe: "campo-topo" }, el("label", { htmlFor: html }, rotulo), ocultar.caixa), entrada, ocultar.risco, aviso, voltar);
+      el("div", { classe: "campo-topo" }, el("label", { htmlFor: html }, rotulo), ocultar?.caixa), entrada, ocultar?.risco, aviso, voltar);
   }
 
-  /** A pessoa decide o que publicar. A ferramenta só diz o que a lei ou o Guia pede daquela parte. */
-  function naoExibir(id, rotulo, aoMudar = () => {}) {
+  /** Só nos textos de apoio: o que a lei ou o Guia da ANPD pede aparece sempre. */
+  function naoExibir(id, rotulo, aoMudar) {
     const escondido = () => app.trabalho.ocultos.includes(id);
     const risco = el("p", { classe: "risco", role: "status" });
     const mostrar = () => {
       risco.hidden = !escondido();
-      risco.textContent = app.visao.riscos[id] ? `Não vai aparecer. ${app.visao.riscos[id]}` : "Não vai aparecer. É um texto de apoio à leitura.";
+      risco.textContent = `Não vai aparecer. ${app.visao.pode_esconder[id]}`;
       aoMudar(escondido());
     };
     const caixa = el("label", { classe: "nao-exibir" }, el("input", {
@@ -137,9 +138,72 @@ export function telaTextos(app, tela) {
     return { caixa, risco };
   }
 
-  function parteDaPolitica({ id, nome }) {
-    const { caixa, risco } = naoExibir(id, nome);
-    return el("li", {}, el("div", { classe: "campo-topo" }, el("span", {}, nome), caixa), risco);
+  const avisoDeCor = el("div", { role: "status" });
+  function mostrarAvisosDeCor() {
+    const textos = app.visao.avisos_de_cor;
+    if ([...avisoDeCor.children].map((p) => p.textContent).join() === textos.join()) return; // não repete no leitor de tela
+    avisoDeCor.replaceChildren(...textos.map((t) => el("p", { classe: "risco" }, t)));
+  }
+
+  /** A cor combina com o site. O tamanho e o formato dos dois botões continuam iguais. */
+  function coresDosBotoes() {
+    let espera;
+    const gravar = (alterar) => {
+      alterar(app.trabalho.cores);
+      clearTimeout(espera);
+      espera = setTimeout(async () => { await app.mudar(() => {}); atualizarPrevia(); }, 120);
+    };
+    const escolher = (id, rotulo) => {
+      const html = `cor-${id}`;
+      const paleta = el("input", { type: "color", value: app.visao.cores[id], "aria-label": `${rotulo}: escolher na paleta` });
+      const codigo = el("input", { type: "text", id: html, value: app.visao.cores[id], maxLength: 7, spellcheck: false, autocomplete: "off" });
+      const erro = el("p", { classe: "erro", role: "alert", hidden: true }, "Use o código com # e 6 letras ou números, como #0b5c8a.");
+      const valer = (cor) => { paleta.value = cor; erro.hidden = true; gravar((c) => { c[id] = cor; }); };
+      paleta.addEventListener("input", () => { codigo.value = paleta.value; valer(paleta.value); });
+      codigo.addEventListener("change", () => {
+        const cor = `#${codigo.value.trim().replace(/^#/, "").toLowerCase()}`;
+        if (/^#[0-9a-f]{6}$/.test(cor)) { codigo.value = cor; valer(cor); } else erro.hidden = false;
+      });
+      return {
+        caixa: el("div", { classe: "campo cor" }, el("label", { htmlFor: html }, rotulo), el("div", { classe: "linha-da-cor" }, paleta, codigo), erro),
+        por(cor) { paleta.value = codigo.value = cor; erro.hidden = true; },
+      };
+    };
+    const iguais = app.trabalho.cores.rejeitar === undefined;
+    const aceitar = escolher("aceitar", iguais ? "“Aceitar” e “Rejeitar”" : "“Aceitar”");
+    const rejeitar = escolher("rejeitar", "“Rejeitar”");
+    const contorno = escolher("contorno", "“Configurar” e links");
+    rejeitar.caixa.hidden = iguais;
+    const nomear = (juntos) => { aceitar.caixa.querySelector("label").textContent = juntos ? "“Aceitar” e “Rejeitar”" : "“Aceitar”"; };
+    const mesma = el("input", {
+      type: "checkbox", id: "mesma-cor", checked: iguais,
+      aoChange(e) {
+        const { checked } = e.target;
+        rejeitar.caixa.hidden = checked;
+        nomear(checked);
+        const { aceitar: atual } = { ...app.visao.cores, ...app.trabalho.cores };
+        rejeitar.por(atual);
+        gravar((c) => { if (checked) delete c.rejeitar; else c.rejeitar = atual; });
+      },
+    });
+    return el("div", { classe: "travado" },
+      el("h2", {}, "Cores dos botões"),
+      el("p", {}, "Use as cores do site. Escolha na paleta ou cole o código da cor."),
+      el("div", { classe: "campo" }, el("label", { classe: "marcar" }, mesma,
+        el("span", {}, el("strong", {}, "Mesma cor em “Aceitar” e “Rejeitar” (recomendado)")))),
+      aceitar.caixa, rejeitar.caixa, contorno.caixa, avisoDeCor,
+      el("button", {
+        type: "button", classe: "ligacao",
+        aoClick() {
+          const { trabalho } = app;
+          for (const cor of [aceitar, rejeitar, contorno]) cor.por(app.visao.cor_padrao);
+          mesma.checked = true; rejeitar.caixa.hidden = true; nomear(true);
+          gravar(() => { trabalho.cores = {}; });
+        },
+      }, "Voltar às cores originais"),
+      el("p", {}, "O tamanho e o formato dos dois botões são sempre iguais, e os opcionais começam desligados. " +
+        "Se rejeitar fosse mais difícil, a escolha não seria livre."),
+      el("p", { classe: "fonte" }, "Fonte: Guia de Cookies da ANPD, p. 30, 31 e 33."));
   }
 
   function desenhar() {
@@ -154,14 +218,9 @@ export function telaTextos(app, tela) {
 
   function partesDoBanner() {
     return [
-      el("p", {}, "O banner é o aviso que aparece quando alguém entra no site."),
+      el("p", {}, "O banner é o aviso de cookies que aparece quando alguém entra no site."),
       ...BANNER.map(campo).filter(Boolean),
-      el("div", { classe: "travado" },
-        el("h2", {}, "Botões que não mudam"),
-        el("div", { classe: "botoes-travados", "aria-hidden": "true" }, el("span", {}, "Aceitar"), el("span", {}, "Rejeitar")),
-        el("p", {}, "Aceitar e rejeitar têm sempre o mesmo destaque, e os opcionais começam desligados. " +
-          "Se rejeitar fosse mais difícil, a escolha não seria livre."),
-        el("p", { classe: "fonte" }, "Fonte: Guia de Cookies da ANPD, p. 30, 31 e 33.")),
+      coresDosBotoes(),
       el("h2", {}, "Painel “Configurar”"),
       el("p", {}, "Quem clica em “Configurar” escolhe por tipo de cookie. Estas explicações também entram na política."),
       ...Object.entries(CATEGORIAS).map(([id, nome]) => campo([id, nome])).filter(Boolean),
@@ -176,16 +235,14 @@ export function telaTextos(app, tela) {
         el("button", { type: "button", classe: "ligacao", aoClick: () => app.ir(2) }, "Ir para as perguntas")) : "",
       ...(comBanner ? [] : [campo(["categoria.necessario", CATEGORIAS["categoria.necessario"]])]),
       ...POLITICA.map(campo).filter(Boolean),
-      el("h2", {}, "Partes montadas com as suas respostas"),
-      el("p", {}, "Estas partes não têm texto para editar aqui, mas você pode escolher não exibir."),
-      el("ul", { classe: "partes-da-politica" }, app.visao.secoes.map(parteDaPolitica)),
     ];
   }
 
   tela.replaceChildren(
     el("h1", {}, comBanner ? "Reveja os textos do banner e da política" : "Reveja os textos da política"),
     el("p", { classe: "abertura" }, "Os textos já vêm prontos, de um modelo fixo. O que você mudar aparece na prévia na mesma hora."),
-    agora("leia a prévia. Mude o que quiser ou marque “Não exibir”. Se estiver bom, siga em frente."),
+    agora("leia a prévia e mude o que quiser. Se estiver bom, siga em frente."),
+    el("p", { classe: "nota" }, "“Não exibir” só aparece nos textos de apoio. O que a lei ou o Guia da ANPD pede dá para reescrever, mas não para esconder."),
     comBanner ? "" : el("p", { classe: "lembrete" },
       `${semBanner(app)} Por isso, não há banner para montar.`),
     el("div", { classe: "duas-colunas textos" }, comBanner ? abas : "", previa, editor));

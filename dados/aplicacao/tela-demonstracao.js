@@ -71,7 +71,7 @@ export function telaDemonstracao(app, tela) {
       apagados.length ? el("p", {}, `O código também apagou ${plural(apagados.length, "cookie que tinha ficado", "cookies que tinham ficado")} no aparelho.`) : null,
       retirou ? el("p", {}, "O que as empresas receberam antes disso não volta. Por isso é importante perguntar primeiro.") : null,
       soltas.length ? el("div", { classe: "lembrete" },
-        el("p", {}, el("strong", {}, "Aviso para a prefeitura. "), soltas.map((p) => p.carregado).join(" ")),
+        el("p", {}, el("strong", {}, "Falta responder. "), soltas.map((p) => p.carregado).join(" ")),
         el("button", { type: "button", classe: "ligacao", aoClick: () => app.ir(2) }, "Responder isso")) : null,
       recolhido("Detalhes técnicos",
         el("p", {}, `Cookies neste navegador: ${cookies.join(", ") || "nenhum opcional"}${escolha ? `, mais ${ESCOLHA}, que guarda a escolha` : ""}.`),

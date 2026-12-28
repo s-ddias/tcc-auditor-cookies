@@ -27,7 +27,7 @@ RESULTADOS = {
     Conclusao.CONFORME: CERTO, Conclusao.NAO_CONFORME: CORRIGIR, Conclusao.ATENCAO: ANALISAR,
     Conclusao.NAO_VERIFICADO: SEM_RESPOSTA,
 }
-AO_ABRIR, BANNER = "Ao abrir a página, antes de qualquer escolha", "O aviso de cookies que o site tem hoje"
+AO_ABRIR, BANNER = "Ao abrir a página, antes de qualquer escolha", "O banner que o site tem hoje"
 RECUSA, POLITICA = "Depois que a pessoa rejeita", "A política publicada"
 GRUPOS = {"A": AO_ABRIR, "B": BANNER, "C": RECUSA, "D": POLITICA}
 ORDEM = (AO_ABRIR, BANNER, RECUSA, POLITICA)
@@ -36,14 +36,14 @@ PERGUNTAS = {
     "A1": "Outras empresas gravam cookies não necessários?", "A2": "Há publicidade ou rede social ativa?",
     "A3": "Outra empresa conta as visitas?", "A4": "O próprio site conta as visitas?",
     "A6": "Outra empresa guarda informações fora dos cookies?",
-    "B1": "Existe um aviso de cookies?", "B2": "Dá para rejeitar logo no primeiro aviso?",
+    "B1": "Existe um banner de cookies?", "B2": "Dá para rejeitar logo na primeira tela do banner?",
     "B3": "Rejeitar tem o mesmo destaque que aceitar?", "B4": "Dá para configurar a escolha?",
     "B11": "O texto trata continuar navegando como um “sim”?",
 }
 DO_ROBO = {
     "B5": "As categorias têm descrição?", "B6": "Dá para escolher por finalidade?",
     "B7": "As caixas dos opcionais vêm desmarcadas?", "B8": "Dá para usar o site sem aceitar tudo?",
-    "B9": "Dá para mudar de ideia depois?", "B10": "O aviso evita opções demais?",
+    "B9": "Dá para mudar de ideia depois?", "B10": "O banner evita opções demais?",
     "C1": "Os cookies não necessários param?", "C2": "Os rastreadores de outras empresas param?",
 }
 DA_POLITICA = {
@@ -61,14 +61,14 @@ NAO_AVALIA = (
 )
 FORMA_INDEFINIDA = "indefinida pelo código"  # texto de regras_banner.py
 OLHE, NAO_TESTADO = "Abra o site e olhe.", "Não deu para testar."
-SEM_AVISO, SEM_REJEITAR = "O site não tem aviso de cookies.", "O aviso não tem botão de rejeitar."
+SEM_AVISO, SEM_REJEITAR = "O site não tem banner de cookies.", "O banner não tem botão de rejeitar."
 SO_ACEITAR = (
-    "O aviso não tem botão de rejeitar, e a ferramenta nunca clica em “Aceitar”. Aceite no seu navegador, abra a página "
+    "O banner não tem botão de rejeitar, e a ferramenta nunca clica em “Aceitar”. Aceite no seu navegador, abra a página "
     "de novo e procure um jeito de mudar a escolha."
 )
 # Questão 60, decidida pela Sabrina em 18/12/2026: no aviso só com "Aceitar", a ferramenta não clica em nada.
 NEM_REJEITAR_NEM_PAINEL = (
-    "O aviso não tem botão de rejeitar. Em sites assim, quase nunca dá para mudar de ideia depois. Para conferir, aceite "
+    "O banner não tem botão de rejeitar. Em sites assim, quase nunca dá para mudar de ideia depois. Para conferir, aceite "
     "no seu navegador, abra a página de novo e procure."
 )
 # Questão 61, decidida em 19/12/2026: o B10 depende do tipo de lista, e não do número de opções.
@@ -83,7 +83,7 @@ SEM_RESPOSTA_DO_ROBO = (
     ("Outro aviso cobre", "Outro aviso do site cobre a página. Feche esse aviso e olhe.", A_MAO),
     ("Nenhum botão", f"Não achamos o botão na tela. {OLHE}", A_MAO),
     ("O robô não reconheceu", "Clicamos em configurar, mas não reconhecemos as opções. Veja a foto ou abra o site.", A_MAO),
-    ("O banner voltou", "Rejeitamos e abrimos a página de novo, e o aviso voltou: a recusa pode não ter sido guardada.", ANALISAR),
+    ("O banner voltou", "Rejeitamos e abrimos a página de novo, e o banner voltou: a recusa pode não ter sido guardada.", ANALISAR),
     ("Só apareceram", "Só apareceram tipos necessários.", NAO_SE_APLICA),
     ("Não achamos o botão de salvar", f"Sem “Rejeitar”, abrimos o painel, mas não achamos como salvar a escolha. {OLHE}", A_MAO),
     ("Não conseguimos desmarcar", f"Sem “Rejeitar”, abrimos o painel, mas não conseguimos desligar tudo o que é opcional. {OLHE}",
@@ -181,7 +181,7 @@ def _ajustar(linha: dict, aviso: Aviso, robo: dict) -> dict:
         if not aviso.so_na_tela:
             return linha
         quando = ", mas só quando abrimos a página pela segunda vez" if robo.get("aviso") == RECARGA else ", mas não está no código da página"
-        return trocar(f"O aviso apareceu na tela{quando}. Confira na foto.", ANALISAR)
+        return trocar(f"O banner apareceu na tela{quando}. Confira na foto.", ANALISAR)
     if aviso.existe is False:
         return trocar(SEM_AVISO, NAO_SE_APLICA, False)
     if id_ == "B3" and linha["resultado"] == SEM_RESPOSTA and aviso.existe and not aviso.so_na_tela and not aviso.rejeitar:
@@ -207,7 +207,7 @@ def _do_robo(auditoria: dict, id_: str, item: dict | None, aviso: Aviso, robo: d
         return linha(SEM_AVISO, NAO_SE_APLICA)
     if aviso.existe:
         if id_ in ("B5", "B6", "B7", "B10") and not aviso.configurar:
-            return linha("O aviso não tem tela de configurar.", NAO_SE_APLICA)
+            return linha("O banner não tem tela de configurar.", NAO_SE_APLICA)
         tentou_o_painel = "pelo_painel" in robo or "painel" in robo  # sem "Rejeitar", o robô recusou pelo painel
         if id_ in ("C1", "C2") and not aviso.rejeitar and not tentou_o_painel:
             return linha(SEM_REJEITAR, NAO_SE_APLICA)
@@ -229,8 +229,8 @@ def _do_robo(auditoria: dict, id_: str, item: dict | None, aviso: Aviso, robo: d
 def _pelo_painel(desmarcadas: list[str]) -> str:
     if desmarcadas:
         nomes = [shorten(n, 45, placeholder="…") for n in desmarcadas]
-        return f"Sem “Rejeitar” no aviso, recusamos pelo painel: desligamos {juntar(nomes)} e salvamos."
-    return "Sem “Rejeitar” no aviso, recusamos pelo painel."
+        return f"Sem “Rejeitar” no banner, recusamos pelo painel: desligamos {juntar(nomes)} e salvamos."
+    return "Sem “Rejeitar” no banner, recusamos pelo painel."
 
 
 def _resposta_do_robo(auditoria: dict, item: dict) -> tuple[str, str]:
@@ -271,7 +271,7 @@ def _resposta_do_robo(auditoria: dict, item: dict) -> tuple[str, str]:
         ("B7", CORRIGIR): f"Já vem ligado: {_enumerar(nomes)}.".replace("….", "…"),
         ("B7", ANALISAR): f"Já vem ligado: {_enumerar(nomes)}. Mas não achamos cookies que dependam de escolha.",
         ("B8", CERTO): CERTOS["B8"],
-        ("B8", ANALISAR): "O aviso cobre a página até a escolha. Veja se dá para usar o site sem aceitar tudo.",
+        ("B8", ANALISAR): "O banner cobre a página até a escolha. Veja se dá para usar o site sem aceitar tudo.",
         ("C1", CERTO): CERTOS["C1"],
         ("C1", CORRIGIR): f"Continuam depois de rejeitar: {_enumerar(nomes)}.",
         ("C1", ANALISAR): f"Ficaram cookies que não conhecemos: {_enumerar(nomes)}. Veja para que servem.",

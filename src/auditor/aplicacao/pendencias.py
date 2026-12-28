@@ -1,7 +1,7 @@
 """O que falta responder, uma pergunta por vez.
 
-Três tipos: preencher (falta uma informação), definir (alguém precisa decidir) e
-conferir (a ferramenta sugere, uma pessoa confirma). Uma pergunta em que tudo já
+Dois tipos: responder (falta uma informação ou uma decisão do órgão) e conferir
+(a ferramenta sugere, uma pessoa confirma). Uma pergunta em que tudo já
 veio do site ou do catálogo é de conferir: basta um clique. O id de cada campo é
 a chave que rascunho.py usa para completar a política e o banner.
 """
@@ -25,7 +25,7 @@ from ..servicos import (
 )
 from .recursos import Recurso, a_classificar
 
-PREENCHER, DEFINIR, CONFERIR = "preencher", "definir", "conferir"
+RESPONDER, CONFERIR = "responder", "conferir"
 RESPONDIDA, DEPOIS, NOVA = "respondida", "depois", "nova"
 SIM, NAO = "sim", "nao"
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
@@ -52,6 +52,7 @@ class Campo:
     grupo: str = ""  # junta os campos do mesmo cookie ou da mesma empresa
     onde: str = ""  # página de onde saiu a sugestão
     link: str = ""  # página para conferir
+    detalhe: str = ""  # nome curto. Com ele, o campo fica recolhido em "Detalhes da empresa"
 
 
 @dataclass(frozen=True)
@@ -116,7 +117,7 @@ def listar(auditoria: dict, dados: dict, respostas: dict[str, str] | None = None
     ]
     if categorias_opcionais(dados):
         todas.append(_validade_da_escolha())
-    ordem = (PREENCHER, DEFINIR, CONFERIR)
+    ordem = (RESPONDER, CONFERIR)
     return sorted(todas, key=lambda x: ordem.index(x.tipo))
 
 
@@ -174,10 +175,10 @@ def em_json(p: Pendencia, respostas: dict[str, str], situacoes: dict[str, dict])
     return asdict(p) | {"situacao": situacao(p, respostas, situacoes), "erros": erros(p, respostas)}
 
 
-def _tipo(campos: tuple[Campo, ...], sem_sugestao: str = PREENCHER) -> str:
+def _tipo(campos: tuple[Campo, ...]) -> str:
     """Só é de conferir quando nada do que aparece está vazio."""
     provisoria = Pendencia("", CONFERIR, "", "", "", "", campos)
-    return CONFERIR if all(c.sugestao or c.tipo == "marcar" for c in visiveis(provisoria, {})) else sem_sugestao
+    return CONFERIR if all(c.sugestao or c.tipo == "marcar" for c in visiveis(provisoria, {})) else RESPONDER
 
 
 # O órgão: o que der, vem do próprio site
@@ -268,7 +269,7 @@ def _recursos_desconhecidos(auditoria: dict) -> Iterator[Pendencia]:
             detalhes.append(f"{r.chave}. {'. '.join(tecnico)}")
             continue
         yield Pendencia(
-            f"recurso:{r.chave}", DEFINIR, f"Para que o site usa “{r.chave}”?",
+            f"recurso:{r.chave}", RESPONDER, f"Para que o site usa “{r.chave}”?",
             (f"A empresa é {s.empresa}. " if s.empresa else "")
             + "É um recurso pouco comum, e o endereço não basta para saber se o site precisa dele. " + _apresentacao(auditoria, r)
             + "Quem fez o site costuma saber. Até alguém responder, ele carrega sem pedir permissão.",
@@ -291,6 +292,10 @@ def _campos_do_desconhecido(r: Recurso, auditoria: dict, agrupar: bool) -> tuple
     s, base, grupo = r.servico, f"recurso:{r.chave}", r.chave if agrupar else ""
     categoria, motivo = r.sugestao or ("", "")
     apresentacao = _apresentacao(auditoria, r).strip()
+
+    def detalhe(nome: str) -> str:
+        return "" if agrupar else nome  # na lista para conferir, cada item já vem recolhido
+
     campos = [Campo(f"{base}.categoria", "Como tratar", "lista" if agrupar else "opcoes",
                     f"{motivo} {apresentacao}".strip() if agrupar else motivo, categoria, CATEGORIAS, grupo=grupo,
                     link=f"https://{r.chave}/" if apresentacao else "")]
@@ -299,16 +304,17 @@ def _campos_do_desconhecido(r: Recurso, auditoria: dict, agrupar: bool) -> tuple
         campos.append(Campo(f"{base}.servico", "O que ele faz", "lista", "", s.palpite_do_uso, _opcoes(*usos), True, grupo=grupo))
     if not s.empresa:
         campos.append(Campo(f"{base}.empresa", "De quem é", dica="" if agrupar else "Se souber o nome da empresa, troque. Senão, deixe o endereço",
-                            sugestao=r.chave, grupo=grupo))
+                            sugestao=r.chave, grupo=grupo, detalhe=detalhe("De quem é")))
     if not s.pais:
-        campos.append(Campo(f"{base}.pais", "Em que país fica", "lista", "", SEM_PAIS, _opcoes(SEM_PAIS, *PAISES), True, grupo=grupo))
+        campos.append(Campo(f"{base}.pais", "Em que país fica", "lista", "", SEM_PAIS, _opcoes(SEM_PAIS, *PAISES), True, grupo=grupo,
+                            detalhe=detalhe("País")))
     return (
         *campos,
         Campo(f"papel:{r.chave}", "Papel da empresa", "lista",
               "" if agrupar else "Sugerimos “Controlador” por cautela. Se há contrato com o órgão, troque por “Operador”",
-              CONTROLADOR, PAPEIS, grupo=grupo),
+              CONTROLADOR, PAPEIS, grupo=grupo, detalhe=detalhe("Papel")),
         Campo(f"prazo:{r.chave}", "Por quanto tempo ela guarda os dados", "lista", "", PRAZO_DA_EMPRESA,
-              _opcoes(PRAZO_DA_EMPRESA, "Enquanto durar o contrato", *PRAZOS), True, grupo=grupo),
+              _opcoes(PRAZO_DA_EMPRESA, "Enquanto durar o contrato", *PRAZOS), True, grupo=grupo, detalhe=detalhe("Prazo")),
     )
 
 
@@ -320,7 +326,7 @@ def _cookies_desconhecidos(auditoria: dict, dados: dict) -> Iterator[Pendencia]:
         if sabido.get("categoria"):
             continue  # entra na lista para conferir
         yield Pendencia(
-            f"cookie:{chave}", DEFINIR, f"Para que serve o cookie “{c['nome']}”?",
+            f"cookie:{chave}", RESPONDER, f"Para que serve o cookie “{c['nome']}”?",
             f"Ele foi criado por {_dono(c)}, e nem o nome dá uma pista. Quem fez o site costuma saber.",
             "Guia de Cookies da ANPD, p. 10-12 (tipos de cookie)", "TI ou empresa que mantém o site",
             (Campo(f"{chave}.categoria", "Como tratar", "opcoes", opcoes=CATEGORIAS),
@@ -358,7 +364,7 @@ def _armazenamento_desconhecido(dados: dict) -> Iterator[Pendencia]:
                 campos.append(Campo(f"{chave}.quem", "Quem gravou", "lista", opcoes=_opcoes("Este site"), outro=True, grupo=grupo))
         dono = "não sabemos" if desconhecido else {"Este site": "o próprio site"}.get(quem, quem)
         yield Pendencia(
-            f"armazenamento:{quem}", DEFINIR,
+            f"armazenamento:{quem}", RESPONDER,
             f"Para que servem estas {len(itens)} informações?" if varias
             else f"Para que serve a informação “{itens[0]['chave']}”?",
             f"{'Elas ficam' if varias else 'Ela fica'} no navegador de quem visita, como um cookie, mas sem data para vencer. "
@@ -370,7 +376,7 @@ def _armazenamento_desconhecido(dados: dict) -> Iterator[Pendencia]:
 
 def _base_legal(dados: dict) -> Pendencia:
     return Pendencia(
-        "base_legal", CONFERIR, "Qual é a base legal de cada tipo de cookie?",
+        "base_legal", RESPONDER, "Qual é a base legal de cada tipo de cookie?",
         "Base legal é o motivo, previsto em lei, que permite usar os dados. Marcamos uma sugestão pela finalidade: legítimo "
         "interesse para o que o site precisa para funcionar e consentimento para o que depende de permissão. A decisão é do "
         "encarregado ou do jurídico. Se um cookie necessário fizer parte de uma atividade típica do poder público, como "
@@ -399,7 +405,7 @@ def _recursos(auditoria: dict) -> Iterator[Pendencia]:
     if campos:
         yield Pendencia(
             "recursos", CONFERIR, "O que carrega sempre e o que só carrega com permissão?",
-            "Já separamos para você, pelo que cada recurso faz. Olhe a lista e corrija só o que for diferente no seu site.",
+            "Já separamos para você, pelo que cada recurso faz. Olhe a lista e mude só o que for diferente no seu site.",
             "Guia de Cookies da ANPD, p. 10-12, 25-27 e 31", "TI ou empresa que mantém o site",
             tuple(sorted(campos, key=lambda c: (c.sugestao == NECESSARIO, c.grupo.lower()))),
             tuple(f"{r.nome}: {', '.join(f'{r.hosts[0]}{c}' for c in r.caminhos) or ', '.join(r.servico.enderecos)}"
@@ -437,7 +443,7 @@ def _guardados(auditoria: dict, dados: dict) -> Iterator[Pendencia]:
     if campos:
         campos = tuple(campos)
         yield Pendencia(
-            "guardados", _tipo(campos, DEFINIR), "Está certo o que dizemos de cada cookie?",
+            "guardados", _tipo(campos), "Está certo o que dizemos de cada cookie?",
             "Descrevemos pelo que o fabricante publica e pelo que vimos na visita. Corrija só o que estiver errado.",
             "LGPD, art. 9º, I e II; Guia de Cookies da ANPD, p. 28", "TI ou empresa que mantém o site", campos, tuple(detalhes),
         )
@@ -474,7 +480,7 @@ def _empresas(dados: dict, p: Preenchimento) -> Iterator[Pendencia]:
         yield Pendencia(
             "empresas", _tipo(campos), "O que cada empresa faz com os dados da visita?",
             "Procuramos nas páginas das próprias empresas o papel e o prazo de cada uma. Não precisa ir atrás de contrato: "
-            "corrija só se você souber de algo diferente. “Operador” segue as ordens do órgão. “Controlador” usa os dados também "
+            "mude só se você souber de algo diferente. “Operador” segue as ordens do órgão. “Controlador” usa os dados também "
             "para fins próprios.",
             "LGPD, art. 5º, VI e VII, e art. 9º, II, V e VI; Guia de Cookies da ANPD, p. 17 e 28", "Encarregado ou jurídico", campos,
         )

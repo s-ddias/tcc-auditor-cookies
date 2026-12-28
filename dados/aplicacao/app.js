@@ -56,13 +56,13 @@ const app = {
   },
   visita: null, falhaDaVisita: null, aoAndar: null,
 
-  /** A tela aberta pode ter o que guardar antes de a pessoa seguir. */
-  antesDeIr: null,
-  async ir(etapa) {
-    await app.antesDeIr?.(etapa);
+  ir(etapa) {
     const destino = `#etapa-${etapa + 1}`;
     if (location.hash === destino) desenhar(); else location.hash = destino;
   },
+  /** O relatório tem endereço próprio, para o botão de voltar do navegador funcionar. */
+  relatorio: false,
+  abrirRelatorio() { location.hash = "#etapa-2-relatorio"; },
   /** Fecha o trabalho e apaga a cópia deste navegador. */
   esquecer() {
     localStorage.removeItem(GUARDADO);
@@ -138,7 +138,7 @@ function desenharNavegacao() {
   // Com pergunta à espera, o botão principal da tela é o de responder: este fica discreto.
   const discreto = etapa === 2 && app.visao?.pendencias.some((p) => p.situacao === "nova");
   pegar("navegacao").replaceChildren(...(app.trabalho && etapa > 0 ? [
-    el("button", { type: "button", classe: "botao claro", aoClick: () => app.ir(etapa - 1) }, "Voltar"),
+    el("button", { type: "button", classe: "botao claro", aoClick: () => app.ir(app.relatorio ? 1 : etapa - 1) }, "Voltar"),
     etapa < ETAPAS.length - 1
       ? el("button", { type: "button", id: "continuar", classe: discreto ? "botao claro" : "botao", aoClick: () => app.ir(etapa + 1) },
         "Continuar", el("span", { classe: "proxima-etapa" }, `: ${ETAPAS[etapa + 1][0]}`))
@@ -148,11 +148,11 @@ function desenharNavegacao() {
 
 let aoSair = null;
 function desenhar() {
-  const pedida = Number(/^#etapa-([1-6])$/.exec(location.hash)?.[1] ?? 1) - 1;
+  const pedida = Number(/^#etapa-([1-6])(-relatorio)?$/.exec(location.hash)?.[1] ?? 1) - 1;
   app.etapa = app.trabalho && !app.visita ? pedida : 0;
+  app.relatorio = app.etapa === 1 && location.hash.endsWith("-relatorio");
   if (app.trabalho && app.etapa > 0) guardar();
   aoSair?.();
-  app.antesDeIr = null;
   const [nome, tela] = ETAPAS[app.etapa];
   const conteudo = pegar("conteudo");
   conteudo.className = `tela tela-${app.etapa + 1}`;

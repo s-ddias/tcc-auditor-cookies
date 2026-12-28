@@ -64,16 +64,16 @@ TEXTOS = {
         "Na próxima etapa, você informa para que serve. Isso entra na política."),
     ("B1", CORRIGIR): (
         "O site não avisa sobre os cookies",
-        "Não encontramos nenhum aviso de cookies, mas o site usa cookies que não são necessários.",
-        "Sem aviso, a pessoa não sabe o que acontece e não pode escolher.",
-        "Vamos montar um banner, que é o aviso com os botões de escolha."),
+        "Não encontramos nenhum banner de cookies, mas o site usa cookies que não são necessários.",
+        "Sem banner, a pessoa não sabe o que acontece e não pode escolher.",
+        "Vamos montar um banner, que é o quadro com os botões de escolha."),
     ("B1", ANALISAR): (
-        "Não sabemos se o aviso de cookies aparece",
-        "Não conseguimos confirmar se existe um aviso de cookies visível para quem visita.",
+        "Não sabemos se o banner de cookies aparece",
+        "Não conseguimos confirmar se existe um banner de cookies visível para quem visita.",
         "Se ele não aparece, a pessoa não pode escolher.",
         "Vamos montar um banner. Abra o site e confira se já existe outro, para não ficarem dois."),
     ("B2", CORRIGIR): (
-        "O aviso não tem botão para rejeitar",
+        "O banner não tem botão para rejeitar",
         "Quem visita o site pode aceitar, mas não encontra um botão para dizer não.",
         "Aceitar só vale como escolha quando rejeitar também é possível.", NOVO_BANNER),
     ("B3", ANALISAR): (
@@ -82,10 +82,10 @@ TEXTOS = {
         "Um botão de rejeitar apagado ou escondido empurra a pessoa para o aceite.", NOVO_BANNER),
     ("B4", CORRIGIR): (
         "Não dá para escolher por tipo de cookie",
-        "O aviso atual não oferece uma opção de configurar.",
+        "O banner atual não oferece uma opção de configurar.",
         "A pessoa pode querer permitir a contagem de visitas e recusar a publicidade.", NOVO_BANNER),
     ("B11", CORRIGIR): (
-        "O aviso trata continuar navegando como um “sim”",
+        "O banner trata continuar navegando como um “sim”",
         "O texto diz, em resumo, que quem continua no site concorda com os cookies.",
         "Pela LGPD, concordar exige uma ação clara. Só continuar navegando não vale.", NOVO_BANNER),
 }
@@ -99,8 +99,8 @@ TEXTOS |= {  # o que o robô viu ao clicar
         "Quem abre as configurações encontra tipos opcionais já marcados.",
         "Pelo Guia da ANPD, caixa já marcada não vale como permissão. Os opcionais devem começar desligados.", NOVO_BANNER),
     ("B8", ANALISAR): (
-        "O aviso cobre a página até a pessoa escolher",
-        "O aviso ocupa a tela e fica na frente do conteúdo.",
+        "O banner cobre a página até a pessoa escolher",
+        "O banner ocupa a tela e fica na frente do conteúdo.",
         "O Guia da ANPD recomenda não condicionar o acesso ao site a aceitar tudo.", NOVO_BANNER),
     ("C1", CORRIGIR): (
         "Cookies opcionais continuam depois de rejeitar",
@@ -122,7 +122,7 @@ NA_POLITICA = {
     "D5": ("D5 e D9. Empresas e cookies vistos na visita", ("LGPD, art. 9º, V", "Guia ANPD, p. 15, 19 e 28")),
 }
 PRECISA_INFORMAR = "Quem visita o site tem direito de saber, com facilidade, o que é feito com os dados."
-SO_NECESSARIOS = "O aviso atual pode confundir: ele fala de escolha, mas não encontramos cookies que dependam dela."
+SO_NECESSARIOS = "O banner atual pode confundir: ele fala de escolha, mas não encontramos cookies que dependam dela."
 
 CERTOS = {
     "A1": "Nenhuma outra empresa grava cookies opcionais logo na abertura.",
@@ -130,13 +130,13 @@ CERTOS = {
     "A3": "Não encontramos outra empresa contando visitas.",
     "A4": "Não encontramos medição feita pelo próprio site.",
     "A6": "Nenhuma outra empresa guarda dados no navegador além dos cookies.",
-    "B1": "O site tem um aviso de cookies.",
-    "B2": "O aviso tem opção de rejeitar.",
+    "B1": "O site tem um banner de cookies.",
+    "B2": "O banner tem opção de rejeitar.",
     "B3": "Aceitar e rejeitar têm o mesmo destaque.",
-    "B4": "O aviso deixa escolher por tipo de cookie.",
-    "B11": "O texto do aviso não trata a navegação como um “sim”.",
+    "B4": "O banner deixa escolher por tipo de cookie.",
+    "B11": "O texto do banner não trata a navegação como um “sim”.",
     "B7": "Na tela de configurar, os tipos opcionais vêm desligados.",
-    "B8": "O aviso não cobre a página: dá para navegar sem responder.",
+    "B8": "O banner não cobre a página: dá para navegar sem responder.",
     "C1": "Depois de rejeitar, só ficam cookies necessários.",
     "C2": "Depois de rejeitar, nenhuma outra empresa rastreia a visita.",
 }
@@ -195,7 +195,7 @@ def _da_politica(publicada: dict | None) -> dict | None:
 
 def certo(auditoria: dict, id_: str) -> str:
     if id_ == "B1" and not (auditoria.get("banner") or {}).get("encontrado"):
-        return "O site não tem aviso de cookies, mas parece poder dispensá-lo."
+        return "O site não tem banner de cookies, mas parece poder dispensá-lo."
     return CERTOS[id_]
 
 

@@ -2,10 +2,10 @@ import { agora, el, plural, recado, recolhido } from "./base.js";
 import { criarCampos, porExtenso } from "./campos.js";
 
 const TIPOS = {
-  preencher: ["Preencher", "Falta uma informação. Alguém da prefeitura sabe."],
-  definir: ["Definir", "Falta uma decisão. A ferramenta não decide por você."],
-  conferir: ["Conferir", "A ferramenta já respondeu. Confirme ou corrija."],
+  responder: ["Responder", "Precisa de uma informação ou de uma decisão do órgão."],
+  conferir: ["Conferir", "A ferramenta já respondeu. Confirme ou mude."],
 };
+const DADO_PESSOAL = { sim: "Sim", provavel: "Provável", depende: "Depende", pouco: "Pouco provável", sem_pista: "Não sabemos" };
 const SITUACAO = {
   respondida: ["✓", "respondida"], depois: ["…", "deixada para depois"], nova: ["", "sem resposta"],
 };
@@ -76,10 +76,14 @@ export function telaPendencias(app, tela) {
       comOpcoes[0].opcoes.map((o) => el("div", {}, el("dt", {}, o.rotulo), el("dd", {}, o.ajuda)))) : null;
     const conjunto = criarCampos(p, app.trabalho.respostas, (c) => emLinha && c.tipo === "opcoes");
     const { campos, aparece } = conjunto;
-    const grupos = montarGrupos(p, campos, aparece);
+    const estimativas = montarEstimativas(app.visao.conteudos, campos);
+    const grupos = montarGrupos(p, campos, aparece, estimativas);
+    const empresa = montarDetalhes(campos, aparece);
+    const recolhidos = empresa ? [...grupos, empresa] : grupos;
     const mostrar = () => {
       conjunto.mostrar();
-      grupos.forEach((g) => g.resumir());
+      estimativas.forEach((e) => e.atualizar());
+      recolhidos.forEach((g) => g.resumir());
     };
     formulario.addEventListener("input", mostrar);
     formulario.addEventListener("change", mostrar);
@@ -95,7 +99,7 @@ export function telaPendencias(app, tela) {
       const nova = visao.pendencias.find((x) => x.id === p.id);
       if (situacao === "respondida" && nova && nova.situacao !== "respondida") {
         app.trabalho.situacoes[p.id].situacao = "nova";
-        mostrarErros(campos, grupos, nova.erros);
+        mostrarErros(campos, recolhidos, nova.erros);
         return;
       }
       const surgiram = visao.pendencias.filter((x) => !antes.has(x.id) || (x.situacao === "nova" && x.id !== p.id && mudouDeVez(x.id))).length;
@@ -113,7 +117,9 @@ export function telaPendencias(app, tela) {
       el("p", { classe: "explicacao" }, p.explicacao),
       p.tipo === "conferir" ? "" : el("p", { classe: "quem-sabe" }, el("strong", {}, "Quem costuma saber: "), `${p.quem_sabe}.`),
       ...(legenda ? [legenda] : []),
-      ...(grupos.length ? [el("div", { classe: "itens" }, grupos.map((g) => g.caixa))] : [...campos.values()].map((c) => c.caixa)),
+      ...(grupos.length ? [el("div", { classe: "itens" }, grupos.map((g) => g.caixa))] : [...campos.values()].filter(({ c }) => !c.detalhe).map(({ c, caixa }) => [caixa, estimativas.get(c.id)?.caixa]).flat().filter(Boolean)),
+      ...(empresa ? [empresa.caixa] : []),
+      ...(estimativas.size ? [sobreAEstimativa([...estimativas.values()])] : []),
       el("div", { classe: "saidas" },
         el("button", { type: "submit", classe: "botao" }, p.tipo === "conferir" ? "Está certo, seguir" : "Responder e seguir"),
         el("button", { type: "button", classe: "botao texto", aoClick: () => registrar("depois") }, "Deixar para depois")),
@@ -157,14 +163,16 @@ export function telaPendencias(app, tela) {
 function textoDasPerguntas(app, pendencias) {
   return [
     `Perguntas sobre os cookies do site ${app.visao.site}:`, "",
-    ...pendencias.flatMap((p, i) => [
-      `${i + 1}. ${p.pergunta}`, `   ${p.explicacao}`,
-      `   Precisamos de: ${p.campos.filter((c) => !c.so_se && !c.sugestao).map((c) => (c.grupo ? `${c.grupo}, ${c.rotulo.toLowerCase()}` : c.rotulo)).join("; ")}.`, ""]),
+    ...pendencias.flatMap((p, i) => {
+      const falta = p.campos.filter((c) => !c.so_se && !c.sugestao).map((c) => (c.grupo ? `${c.grupo}, ${c.rotulo.toLowerCase()}` : c.rotulo));
+      return [`${i + 1}. ${p.pergunta}`, `   ${p.explicacao}`,
+        falta.length ? `   Precisamos de: ${falta.join("; ")}.` : "   A ferramenta já tem uma sugestão. Precisamos que alguém confirme.", ""];
+    }),
   ].join("\n");
 }
 
-/** Cada cookie ou empresa em uma linha, com o que já sabemos. Os campos só abrem em "Corrigir" ou quando falta algo. */
-function montarGrupos(p, campos, aparece) {
+/** Cada cookie ou empresa em uma linha, com o que já sabemos. Os campos só abrem em "Mudar" ou quando falta algo. */
+function montarGrupos(p, campos, aparece, estimativas) {
   const nomes = [...new Set(p.campos.map((c) => c.grupo))];
   if (!nomes.some(Boolean)) return [];
   const grupos = nomes.map((nome) => {
@@ -172,17 +180,18 @@ function montarGrupos(p, campos, aparece) {
     const resumo = el("div", { classe: "item-resumo" });
     const corpo = el("div", { classe: "item-campos" }, seus.map((campo) => campo.caixa));
     const falta = () => seus.some((campo) => aparece(campo) && campo.c.tipo !== "marcar" && !campo.ler().trim());
-    const botao = el("button", { type: "button", classe: "ligacao", "aria-label": `Corrigir: ${nome}`, aoClick: () => mudar(corpo.hidden) }, "Corrigir");
+    const botao = el("button", { type: "button", classe: "ligacao", "aria-label": `Mudar: ${nome}`, aoClick: () => mudar(corpo.hidden) }, "Mudar");
     const mudar = (aberto) => {
       corpo.hidden = !aberto;
-      botao.textContent = aberto ? "Fechar" : "Corrigir";
+      botao.textContent = aberto ? "Fechar" : "Mudar";
       botao.setAttribute("aria-expanded", String(aberto));
       if (aberto && document.activeElement === botao) seus[0].focar();
     };
     const resumir = () => resumo.replaceChildren(el("dl", {}, seus.filter(aparece).map(({ c, ler }) =>
       el("div", {}, el("dt", {}, c.rotulo), el("dd", {}, porExtenso(c, ler().trim()) || "falta responder")))),
     ...seus.filter((campo) => aparece(campo) && campo.c.dica && campo.ler() === campo.c.sugestao && campo.c.sugestao)
-      .map(({ c }) => el("p", { classe: "dica" }, c.dica)));
+      .map(({ c }) => el("p", { classe: "dica" }, c.dica)),
+    ...seus.map(({ c }) => estimativas.get(c.id)?.caixa).filter(Boolean));
     const precisa = falta();
     mudar(precisa);
     return {
@@ -192,6 +201,53 @@ function montarGrupos(p, campos, aparece) {
   });
   // O que falta vem primeiro.
   return grupos.sort((a, b) => b.precisa - a.precisa);
+}
+
+/** De quem é, país, papel e prazo: já vêm sugeridos. Uma linha resume, e os campos só abrem se a pessoa quiser mudar. */
+function montarDetalhes(campos, aparece) {
+  const seus = [...campos.values()].filter(({ c }) => c.detalhe);
+  if (!seus.length) return null;
+  const situacao = el("span", { classe: "suave" });
+  const resumo = el("p", { classe: "dica" });
+  const caixa = el("details", { classe: "detalhes-da-empresa" },
+    el("summary", {}, el("strong", {}, "Detalhes da empresa"), situacao),
+    el("div", {}, seus.map((campo) => campo.caixa)));
+  return {
+    resumir() {
+      situacao.textContent = seus.every(({ c, ler }) => ler() === c.sugestao) ? " (já sugeridos)" : " (com a sua resposta)";
+      resumo.textContent = seus.filter(aparece).map(({ c, ler }) =>
+        `${c.detalhe}: ${porExtenso(c, ler().trim()) || "falta responder"}`).join(" · ");
+    },
+    abrir() { caixa.open = true; },
+    tem: (id) => seus.some(({ c }) => c.id === id),
+    caixa: el("div", {}, caixa, resumo),
+  };
+}
+
+/** "É dado pessoal?", junto do campo "O que guarda". Quem calcula é o Python: se a resposta mudou, a estimativa antiga sai. */
+function montarEstimativas(conteudos, campos) {
+  const estimativas = new Map();
+  for (const conteudo of conteudos) {
+    const campo = campos.get(conteudo.campo);
+    if (!campo) continue;
+    const calculada = campo.ler();
+    const caixa = el("p", { classe: "estimativa" });
+    const atualizar = () => caixa.replaceChildren("É dado pessoal? ", ...(campo.ler() === calculada
+      ? [el("span", { classe: `marca-de-resultado dado-${conteudo.grau}` }, DADO_PESSOAL[conteudo.grau]), ` ${conteudo.motivo}`]
+      : ["Refazemos a estimativa quando você confirmar a resposta."]));
+    estimativas.set(conteudo.campo, { caixa, atualizar, grau: conteudo.grau });
+  }
+  return estimativas;
+}
+
+function sobreAEstimativa(estimativas) {
+  const comDados = estimativas.filter(({ grau }) => grau === "sim" || grau === "provavel").length;
+  return recolhido("Como estimamos se é dado pessoal",
+    estimativas.length > 1 ? el("p", {}, `Nem todo cookie guarda dado pessoal. Desta lista, ${comDados} de ${estimativas.length} ` +
+      `provavelmente ${comDados === 1 ? "guarda" : "guardam"}.`) : null,
+    el("p", {}, "É uma estimativa pelo tipo do conteúdo, para o encarregado confirmar. Um código sem nome também pode ser dado pessoal, " +
+      "se permitir reconhecer alguém (Guia de Cookies da ANPD, p. 8-9)."),
+    el("p", {}, "Além do cookie, toda empresa chamada pelo site recebe o endereço IP e dados do navegador."));
 }
 
 function mostrarErros(campos, grupos, erros) {

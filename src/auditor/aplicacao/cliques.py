@@ -67,6 +67,6 @@ def itens_do_robo(auditoria: dict) -> list[dict]:
         item = item | {"titulo": titulo, "base_legal": [*(GUIA[c] for c in codigos), *outras]}
         if so_necessarios and item["id"][0] == "B" and item["conclusao"] == Conclusao.NAO_CONFORME:
             item |= {"conclusao": Conclusao.ATENCAO,
-                     "justificativa": item["justificativa"] + " Como só há cookies necessários, o aviso é desnecessário ou impreciso."}
+                     "justificativa": item["justificativa"] + " Como só há cookies necessários, o banner é desnecessário ou impreciso."}
         saida.append(item)
     return saida

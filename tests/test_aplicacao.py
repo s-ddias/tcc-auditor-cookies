@@ -19,15 +19,17 @@ from types import SimpleNamespace
 import pytest
 from bs4 import BeautifulSoup
 
+from auditor import cores
 from auditor.aplicacao import demonstracao, pacote, servidor, visita
 from auditor.aplicacao.pendencias import (
-    CONFERIR, DEFINIR, DEPOIS, NOVA, PREENCHER, RESPONDIDA, erros, normalizar_endereco, visiveis,
+    CONFERIR, DEPOIS, NOVA, RESPONDER, RESPONDIDA, erros, normalizar_endereco, visiveis,
 )
+from auditor.aplicacao.achados import CERTOS, TEXTOS, contar_achados
 from auditor.aplicacao.dados_pessoais import avaliar
 from auditor.aplicacao.trabalho import EXEMPLO, ArquivoNaoReconhecido, Trabalho, abrir, visao
 from auditor.bloqueio import servicos
 from auditor.coletor import ErroDeColeta, Status, localizar_wec
-from auditor.rascunho import SECOES
+from auditor.rascunho import PODE_ESCONDER
 from auditor.robo import localizar_chrome
 
 CLIMA = "recurso:clima-ficticio.example"
@@ -80,12 +82,51 @@ def so_necessarios() -> dict:
 
 
 def test_achados_em_linguagem_comum():
-    achados = visao(Trabalho.de(exemplo()))["achados"]
+    achados = contar_achados(Trabalho.de(exemplo()).auditoria)
     assert achados["problemas"] and achados["certos"]
     for p in achados["problemas"]:
         assert p["grau"] in ("corrigir", "analisar") and p["detalhes"]
         texto = " ".join((p["titulo"], p["acontece"], p["importa"], p["sera_feito"]))
         assert not re.search(r"localStorage|script|rastreador|requisi|googletagmanager|\bA\d\b|_ga", texto), texto
+
+
+def test_todo_corrigir_ou_analisar_vira_ponto_com_quem_resolve():
+    v = visao(Trabalho.de(exemplo()))
+    assert [(p["resolve"], p["id"]) for p in v["pontos"]] == [
+        ("banner", "B2"), ("banner", "B4"), ("banner", "B11"), ("banner", "B9"), ("bloqueio", "A2"), ("politica", "politica"), ("orgao", "A3")]
+    cobertos = " ".join(d["item"] for p in v["pontos"] for d in p["detalhes"])
+    for q in v["quesitos"]:
+        if q["resultado"] in ("corrigir", "analisar") and not q["nao_testado"]:
+            assert re.search(rf"\b{q['id']}\b", cobertos), q["id"]
+    # O resumo conta quesitos, e cada quesito aparece uma vez só.
+    contados = sum(p[k] for p in v["partes"] for k in ("corrigir", "analisar", "certo", "nao_testados"))
+    assert contados == sum(q["resultado"] != "nao_se_aplica" for q in v["quesitos"])
+
+
+def test_sem_banner_novo_os_pontos_do_banner_sao_do_orgao():
+    v = visao(Trabalho.de(so_necessarios()))
+    do_banner = [p for p in v["pontos"] if p["id"][0] == "B"]
+    assert not v["com_banner"] and do_banner
+    assert all(p["resolve"] == "orgao" and "banner novo já vem" not in p["sera_feito"] for p in do_banner)
+
+
+def test_o_que_nao_deu_para_testar_nao_vira_ponto():
+    v = visao(Trabalho.de({k: x for k, x in auditoria().items() if k not in ("robo", "do_site", "politica_publicada")}))
+    sem_teste = {q["id"] for q in v["quesitos"] if q["nao_testado"]}
+    assert sem_teste and not sem_teste & {p["id"] for p in v["pontos"]}
+
+
+def test_lista_todos_os_cookies_ate_os_que_nao_ficaram():
+    a = copy.deepcopy(auditoria())
+    a["cookies"].append(a["cookies"][0] | {"nome": "teste_rapido", "situacao": "temporario"})
+    a["cookies"].append(a["cookies"][0] | {"nome": "recusado", "situacao": "rejeitado"})
+    lista = visao(Trabalho.de(a))["cookies"]
+    assert sorted(c["nome"] for c in lista) == sorted(c["nome"] for c in a["cookies"])
+    assert {c["nome"] for c in lista if c["situacao"]} == {"teste_rapido", "recusado"}
+    assert all(c["para_que"] and c["dono"] and c["validade"] and "[" not in c["para_que"] for c in lista)
+    respondido = visao(trabalho_completo("funcionalidade"))["cookies"]
+    clima = next(c for c in respondido if c["nome"] == "clima_cidade")
+    assert (clima["tipo"], clima["para_que"]) == ("necessario", "Mantém a visita aberta enquanto a pessoa navega.")  # o que foi respondido
 
 
 # O que falta responder
@@ -102,7 +143,7 @@ def sem_achados() -> dict:
 
 def test_toda_pergunta_tem_fonte_e_explicacao():
     t = Trabalho.de(sem_achados())
-    assert {p.tipo for p in t.faltam} == {PREENCHER, DEFINIR, CONFERIR}
+    assert {p.tipo for p in t.faltam} == {RESPONDER, CONFERIR}
     assert all(p.fonte and p.quem_sabe and p.explicacao and p.campos for p in t.pendencias)
     assert len({p.id for p in t.pendencias}) == len(t.pendencias)
 
@@ -110,7 +151,7 @@ def test_toda_pergunta_tem_fonte_e_explicacao():
 def test_base_legal_e_so_uma_sugestao_pela_finalidade():
     t = Trabalho.de(exemplo())
     base = pergunta(t, "base_legal")
-    assert base.tipo == CONFERIR and t.situacao(base) == NOVA  # sem confirmação, o pacote continua incompleto
+    assert base.tipo == RESPONDER and t.situacao(base) == NOVA  # sem confirmação, o pacote continua incompleto
     sugestoes = {c.id: c.sugestao.split(" (")[0] for c in base.campos}
     assert sugestoes.pop("base_legal.necessario") == "Legítimo interesse" and set(sugestoes.values()) == {"Consentimento"}
     assert 'Consentimento (LGPD, art. 7º, I) <mark class="conferir">' in t.politica()
@@ -127,7 +168,7 @@ def test_deixada_para_depois_continua_faltando():
 def test_o_que_o_site_publica_vira_pergunta_de_conferir():
     achou, nao_achou = Trabalho.de(auditoria()), Trabalho.de(sem_achados())
     for id_ in ("orgao", "encarregado", "direitos", "publicacao"):
-        assert (pergunta(achou, id_).tipo, pergunta(nao_achou, id_).tipo) == (CONFERIR, PREENCHER), id_
+        assert (pergunta(achou, id_).tipo, pergunta(nao_achou, id_).tipo) == (CONFERIR, RESPONDER), id_
     nome = pergunta(achou, "encarregado").campos[0]
     assert nome.sugestao and nome.onde.endswith("/privacidade")  # diz de onde saiu
     assert nome.sugestao not in achou.politica()  # achado não é resposta: só entra depois de confirmado
@@ -276,6 +317,45 @@ def test_rejeitar_nao_sai_do_banner_nem_perde_destaque():
     assert aceitar["class"] == rejeitar["class"]
     assert (aceitar.text, rejeitar.text) == ("Aceitar", "Rejeitar")
     assert not banner.select("input[name][checked]")  # opcionais começam desligados
+
+
+def css_do_banner(cores):
+    t = exemplo()
+    t["cores"] = cores
+    return Trabalho.de(t).banner
+
+
+def test_sem_escolher_cor_o_rejeitar_e_igual_ao_aceitar():
+    assert "#bc-rejeitar {" not in css_do_banner({})
+    trocada = css_do_banner({"aceitar": "#1B7A3D"})
+    assert "background: #1b7a3d" in trocada and "#bc-rejeitar {" not in trocada  # o rejeitar segue o aceitar
+    assert "#bc-rejeitar { border-color: #6b3fa0; background: #6b3fa0; color: #fff; }" in css_do_banner({"rejeitar": "#6b3fa0"})
+    assert "@@" not in trocada
+
+
+@pytest.mark.parametrize("cor", ["red", "#fff", "#0b5c8a; } body { display: none", "#0b5c8a\n", "</style><script>", None, 7])
+def test_cor_que_nao_e_codigo_e_ignorada(cor):
+    assert css_do_banner({"aceitar": cor, "rejeitar": cor, "contorno": cor}) == css_do_banner({})
+
+
+def test_a_letra_do_botao_sempre_da_para_ler():
+    tons = range(0, 256, 15)
+    for cor in (f"#{r:02x}{g:02x}{b:02x}" for r in tons for g in tons for b in tons):
+        assert cores.contraste(cor, {"#fff": "#ffffff", "#000": "#000000"}[cores.letra(cor)]) >= 4.5, cor
+
+
+def test_avisos_de_cor_recomendam_sem_proibir():
+    assert cores.avisos({}) == cores.avisos({"aceitar": "#1b7a3d"}) == []
+    (diferente,) = cores.avisos({"rejeitar": "#6b3fa0"})
+    assert "recomendamos a mesma cor" in diferente
+    assert any("“Rejeitar” quase some" in a for a in cores.avisos({"rejeitar": "#e3e6e8"}))
+    assert ["Os botões quase somem" in a for a in cores.avisos({"aceitar": "#ffee00"})] == [True]
+    assert ["difíceis de ler" in a for a in cores.avisos({"contorno": "#ffee00"})] == [True]
+
+
+def test_mudar_a_cor_nao_pede_a_escolha_de_novo():
+    versao = lambda html: re.search(r'VERSAO = "(\w+)"', html)[1]
+    assert versao(css_do_banner({"aceitar": "#1b7a3d", "rejeitar": "#6b3fa0"})) == versao(css_do_banner({}))
 
 
 # Arquivos que a pessoa abre
@@ -628,42 +708,59 @@ def test_desconhecido_sem_pista_pede_so_uma_decisao():
 # Não exibir
 
 
-def test_cada_parte_pode_ser_escondida():
+OBRIGATORIOS = ["banner.texto", "banner.link", "categoria.necessario", "categoria.publicidade", "recusar.publicidade", "politica.escolhas",
+                "politica.navegador", "politica.direitos", "politica.mudancas", "secao.responsavel", "secao.exterior", "bc-rejeitar"]
+
+
+def test_so_os_cinco_textos_de_apoio_podem_ser_escondidos():
+    assert set(PODE_ESCONDER) == {
+        "banner.titulo", "politica.resumo", "politica.o-que-sao", "politica.compartilhamento", "politica.o-que-mudou"}
     completo = trabalho_completo()
     base = responder_tudo(exemplo(), {f"{CLIMA}.categoria": "funcionalidade"})
     sopa = lambda t: BeautifulSoup(t.politica() + t.banner, "html.parser")
-    for id_ in (*completo.textos_editaveis, *SECOES):
+    for id_ in PODE_ESCONDER:
         t = Trabalho.de(base | {"ocultos": [id_]})
-        antes, depois = sopa(completo).get_text(" "), sopa(t).get_text(" ")
-        assert len(depois) < len(antes), id_
-        if id_ in completo.textos_editaveis:
-            assert completo.textos_editaveis[id_].split("\n")[0] not in depois, id_
+        assert len(sopa(t).get_text(" ")) < len(sopa(completo).get_text(" ")), id_
+        assert completo.textos_editaveis[id_].split("\n")[0] not in sopa(t).get_text(" "), id_
         assert not re.search(r"<p>\s*</p>|<h2[^>]*>[^<]*</h2>\s*(?:<h2|</body)", t.politica() + t.banner), id_
         pagina = BeautifulSoup(t.politica(), "html.parser")
         destinos = [a["href"][1:] for a in pagina.select('a[href^="#"]')]
         assert all(pagina.find(id=d) for d in destinos), id_  # nenhum link para uma parte que sumiu
 
 
-def test_esconder_tudo_nao_tira_a_escolha():
-    t = exemplo()
-    t["ocultos"] = [*Trabalho.de(t).textos_editaveis, *SECOES, "bc-rejeitar", 7]
-    banner = BeautifulSoup(Trabalho.de(t).banner, "html.parser")
+def test_trabalho_antigo_que_escondia_parte_obrigatoria_volta_a_mostrar():
+    t = exemplo() | {"ocultos": [*OBRIGATORIOS, 7]}
+    aberto, normal = Trabalho.de(t), Trabalho.de(exemplo())
+    assert abrir(t)["ocultos"] == []
+    assert (aberto.banner, aberto.politica()) == (normal.banner, normal.politica())
+    assert {"orgao", "encarregado", "exterior"} <= {p.id for p in aberto.pendencias}  # e volta a perguntar
+
+
+def test_esconder_nao_muda_a_escolha_ja_feita():
+    t = Trabalho.de(exemplo() | {"ocultos": list(PODE_ESCONDER)})
+    banner = BeautifulSoup(t.banner, "html.parser")
     assert [b.get_text() for b in banner.select(".bc-botoes button")] == ["Aceitar", "Rejeitar", "Configurar"]
+    versao = lambda x: re.search(r'VERSAO = "(\w+)"', x.banner)[1]
+    assert versao(t) == versao(Trabalho.de(exemplo()))
 
 
-def test_parte_escondida_nao_e_cobrada():
-    t = exemplo() | {"ocultos": ["secao.responsavel", "secao.exterior"]}
-    assert not {"orgao", "encarregado", "exterior"} & {p.id for p in Trabalho.de(t).pendencias}
-    # Esconder não muda o uso dos dados: o banner não volta a perguntar.
-    assert 'VERSAO = "' in Trabalho.de(t).banner
-    versao = lambda x: re.search(r'VERSAO = "(\w+)"', Trabalho.de(x).banner)[1]
-    assert versao(t) == versao(exemplo())
+# Vocabulário
 
 
-def test_toda_parte_sabe_dizer_o_risco():
-    v = visao(trabalho_completo())
-    sem_risco = {"banner.titulo", "politica.resumo", "politica.o-que-sao", "politica.compartilhamento"}
-    assert {i for i in (*v["textos"], *SECOES) if i not in v["riscos"]} == sem_risco
+def test_a_aplicacao_diz_banner_e_nunca_aviso():
+    v = visao(Trabalho.de(exemplo()))
+    ditos = [*(p[k] for p in v["pontos"] for k in ("titulo", "acontece", "importa", "sera_feito")),
+             *(p[k] for p in v["partes"] for k in ("parte", "frase")), *(q[k] for q in v["quesitos"] for k in ("pergunta", "visto")),
+             *(t for quatro in TEXTOS.values() for t in quatro), *CERTOS.values()]
+    assert any("banner" in t for t in ditos) and not [t for t in ditos if re.search(r"\baviso\b", t, re.I)]
+
+
+def test_a_tela_so_usa_os_dois_tipos_de_pergunta():
+    v = visao(Trabalho.de(exemplo()))
+    assert set(v["contagem"]) == {p["tipo"] for p in v["pendencias"]} == {"responder", "conferir"}
+    tipos = [p["tipo"] for p in v["pendencias"]]
+    assert tipos == sorted(tipos, reverse=True)  # primeiro o que só o órgão sabe
+    assert next(p for p in v["pendencias"] if p["id"] == "base_legal")["tipo"] == "responder"
 
 
 # Quesitos e dados pessoais
@@ -714,3 +811,18 @@ def test_resposta_da_pessoa_muda_a_estimativa():
     assert linha()["grau"] == "pouco"
     t["respostas"]["cookie:clima_cidade@www.vilaficticia.example.dados"] = "Dados que identificam a pessoa, como nome ou e-mail."
     assert linha()["grau"] == "sim"
+
+
+def test_toda_estimativa_tem_um_campo_na_tela_3():
+    for a in (auditoria(), exemplo()):
+        t = Trabalho.de(a)
+        campos = {c.id for p in t.pendencias for c in p.campos}
+        ids = [c["campo"] for c in visao(t)["conteudos"]]
+        assert ids and set(ids) <= campos  # nenhuma se perde ao sair da tela 2
+
+
+def test_so_os_campos_da_empresa_ficam_recolhidos():
+    p = pergunta(Trabalho.de(auditoria()), CLIMA)
+    assert [c.detalhe for c in p.campos if c.detalhe] == ["De quem é", "País", "Papel", "Prazo"]
+    assert [c.rotulo for c in p.campos if not c.detalhe] == ["Como tratar", "O que ele faz"]
+    assert all(c.sugestao for c in p.campos if c.detalhe)  # recolhido, mas nunca vazio

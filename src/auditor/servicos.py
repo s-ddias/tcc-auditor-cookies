@@ -216,7 +216,7 @@ PELO_NOME = tuple((re.compile(padrao, re.I), *resto) for padrao, *resto in (
     (r"cache|checksum", NECESSARIO, "Guarda uma cópia de partes da página, para abrir mais rápido.", "Partes da página e a data da cópia."),
     (r"csrf|xsrf|antiforgery|requestverification", NECESSARIO, "Protege os formulários contra envios falsos.", UM_CODIGO),
     (r"consent|lgpd|cookie.?(?:aceit|accept|notice|polic|law|banner)|aceit\w*.?cookie", NECESSARIO,
-     "Lembra a resposta ao aviso de cookies.", "A resposta dada ao aviso."),
+     "Lembra a resposta ao banner de cookies.", "A resposta dada ao banner."),
     (r"popup|pop.?up|modal|banner|aviso|splash", NECESSARIO, "Lembra que um aviso da página já foi mostrado.", UM_SIM_OU_NAO),
     (r"contrast|font.?size|fonte|acessib|a11y|accessib|zoom", "funcionalidade", "Lembra o ajuste de acessibilidade escolhido.", A_PREFERENCIA),
     (r"(?:^|[^a-z])(?:lang|language|idioma|locale)(?:$|[^a-z])|googtrans", "funcionalidade", "Lembra o idioma escolhido.", A_PREFERENCIA),

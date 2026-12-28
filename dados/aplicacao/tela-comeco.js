@@ -32,7 +32,7 @@ export function telaComeco(app, tela) {
     el("h2", {}, el("label", { htmlFor: "endereco" }, app.trabalho ? "Analisar outro site: qual é o endereço?" : "Qual é o endereço do site?")),
     el("div", { classe: "linha-do-endereco" }, endereco, analisar),
     el("p", { classe: "dica", id: "dica-endereco" },
-      "A ferramenta abre essa página como um visitante e anota os cookies. Depois, testa o aviso de cookies: clica em “Configurar” e em “Rejeitar”, " +
+      "A ferramenta abre essa página como um visitante e anota os cookies. Depois, testa o banner: clica em “Configurar” e em “Rejeitar”, " +
       "se houver. Sem “Rejeitar”, desliga o que é opcional e clica em “Salvar”. Nunca clica em “Aceitar”. Também lê as políticas publicadas no site. Leva de 1 a 2 minutos."),
     avisoDoEndereco);
 
@@ -49,14 +49,14 @@ export function telaComeco(app, tela) {
       "Cookies são pequenos arquivos que um site guarda no aparelho de quem visita. Alguns fazem o site funcionar. " +
       "Outros avisam empresas sobre a visita, e a pessoa precisa poder dizer não."),
     el("p", { classe: "abertura" },
-      "Esta ferramenta analisa o site, monta com você o aviso e a política de cookies e entrega um código para a TI instalar."),
+      "Esta ferramenta analisa o site, monta com você o banner (o aviso de cookies com os botões) e a política, e entrega um código para a TI instalar."),
     agora(continuar ? "continue o seu trabalho ou analise outro site." : "escreva o endereço do site e clique em “Analisar o site”."),
     el("div", { classe: "opcoes" },
       continuar,
       formulario,
       el("section", { classe: "opcao larga" },
         el("h2", {}, "Ver um exemplo"),
-        el("p", {}, "Uma prefeitura inventada, com os problemas mais comuns. Você pode mexer em tudo sem medo."),
+        el("p", {}, "Uma prefeitura inventada, com os erros mais comuns. Você pode mexer em tudo sem medo."),
         el("button", { type: "button", classe: "botao claro", aoClick: () => app.abrirExemplo() }, "Abrir o exemplo"))),
     el("ul", { classe: "garantias" },
       el("li", {}, el("strong", {}, "Só neste computador. "), "Não precisa de cadastro. A internet só é usada para visitar o site que você indicar."),
@@ -67,7 +67,7 @@ export function telaComeco(app, tela) {
 const PASSOS = [
   ["conferindo", "Conferir se o site aceita a visita"],
   ["visitando", "Abrir a página, sem clicar em nada, e anotar os cookies"],
-  ["clicando", "Testar os botões “Configurar” e “Rejeitar” do aviso de cookies"],
+  ["clicando", "Testar os botões “Configurar” e “Rejeitar” do banner"],
   ["comparando", "Comparar com o Guia de Cookies da ANPD"],
   ["procurando", "Ler as políticas do site e procurar o encarregado e os canais"],
 ];

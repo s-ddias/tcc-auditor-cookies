@@ -51,7 +51,6 @@ export function criarCampos(p, respostas, emLinha = () => false) {
         else delete t.respostas[campo.c.id];
       }
     },
-    completa: () => [...campos.values()].every((campo) => !aparece(campo) || campo.c.tipo === "marcar" || campo.ler().trim() !== ""),
   };
 }
 

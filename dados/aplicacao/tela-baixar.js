@@ -4,7 +4,7 @@ const ARQUIVOS = [
   [/^0-/, "O que falta", "A lista do que ainda precisa de resposta."],
   [/^1-/, "Instruções para a TI", "Passo a passo, com as linhas que mudam, em antes e depois."],
   [/^2-/, "Código do bloqueio", "Segura os recursos opcionais até a pessoa escolher. É para a TI copiar."],
-  [/^3-/, "Código do banner", "O aviso com os botões. É para a TI copiar."],
+  [/^3-/, "Código do banner", "O banner com os botões. É para a TI copiar."],
   [/^4-/, "Política de cookies", "A página que explica tudo ao cidadão."],
 ];
 
@@ -39,7 +39,7 @@ export function telaBaixar(app, tela) {
       el("h2", {}, `O que falta (${faltam.length})`),
       el("ul", {}, faltam.map((p) => el("li", {}, p.pergunta))),
       el("button", { type: "button", classe: "botao claro", aoClick: () => app.ir(2) }, "Voltar às perguntas")) : null,
-    avisos.length ? el("section", { classe: "o-que-falta" }, el("h2", {}, "Um texto seu precisa de atenção"),
+    avisos.length ? el("section", { classe: "o-que-falta" }, el("h2", {}, "Um texto seu precisa de correção"),
       el("ul", {}, avisos.map((a) => el("li", {}, a))),
       el("button", { type: "button", classe: "botao claro", aoClick: () => app.ir(3) }, "Voltar aos textos")) : null,
     el("section", {},

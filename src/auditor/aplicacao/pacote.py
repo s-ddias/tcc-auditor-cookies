@@ -144,7 +144,7 @@ def _com_banner(trabalho: Trabalho) -> list[str]:
         f"<h2>Mudança {next(numeros)}: publique a política</h2>"
         + _onde_publicar(trabalho)
         + " Essa página também precisa do bloqueio e do banner: os botões dela dependem deles. Se já existe outro "
-        "aviso de cookies no site, retire o antigo.</p>",
+        "banner de cookies no site, retire o antigo.</p>",
         _teste(trabalho),
         _limites(trabalho),
     ]
@@ -227,7 +227,7 @@ def _limites(trabalho: Trabalho) -> str:
         "<li>Se o site usa uma política de segurança de conteúdo (CSP) que proíbe código dentro da página, "
         "será preciso liberar estes dois trechos.</li>"
         "<li>A auditoria viu só a página inicial. Outras páginas podem ter outros recursos.</li></ul>"
-        "<h2>Quando o aviso volta a aparecer para todos</h2>"
+        "<h2>Quando o banner volta a aparecer para todos</h2>"
         "<p>Não precisa fazer nada. Quando a prefeitura mudar o uso dos dados e gerar o pacote de novo, os dois códigos vêm "
         "com outra versão, e o banner pergunta outra vez. Correção de texto não muda a versão. Por isso, troque sempre os "
         "dois códigos e a política juntos.</p>"

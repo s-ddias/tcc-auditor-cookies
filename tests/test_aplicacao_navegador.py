@@ -106,6 +106,11 @@ def abrir_exemplo(j, etapa=2):
         ir(j, etapa)
 
 
+def abrir_relatorio(j):
+    j.pg.click("#abrir-relatorio")
+    esperar_h1(j, "Relatório completo")
+
+
 def esperar_h1(j, texto):
     j.pg.wait_for_function("t => document.querySelector('h1').textContent === t", arg=texto)
 
@@ -214,26 +219,28 @@ def test_responder_clicando_e_deixar_para_depois(janela):
     j = janela()
     abrir_exemplo(j, 3)
     pg = j.pg
-    esperar_h1(j, "Faltam 7 perguntas")
+    esperar_h1(j, "Faltam 9 perguntas")
     assert "clima-ficticio.example" in pg.inner_text(".pergunta h2")
     pg.click("text=Responder e seguir")
     pg.wait_for_selector(".erro:visible")
     assert pg.locator(".erro:visible").count() == 1  # só falta a decisão: o resto já vem sugerido
     pg.click(".opcao-de-resposta:has-text('recurso extra')")
     assert pg.input_value("label:has-text('O que ele faz') + select") == "Mostrar a previsão do tempo"
+    pg.click(".detalhes-da-empresa summary")
     pg.select_option("label:has-text('Em que país fica') + select", label="Brasil")
     pg.select_option("label:has-text('Papel da empresa') + select", label="Operador")
     prazo = "label:has-text('Por quanto tempo') + select"
     pg.select_option(prazo, label="Outra resposta")
     pg.fill(".outra-resposta:visible", "Até 90 dias")
     seguir(j)
-    esperar_h1(j, "Faltam 5 perguntas")  # o cookie que esse recurso criou se resolve junto
+    esperar_h1(j, "Faltam 7 perguntas")  # o cookie que esse recurso criou se resolve junto
     abrir_pergunta(j, "base legal")
     assert pg.locator(".pergunta input:checked").count() == 4  # uma sugestão marcada por tipo de cookie
     pg.click("text=Deixar para depois")
     pg.wait_for_selector(".pergunta h2:not(:has-text('base legal'))")
-    esperar_h1(j, "Faltam 5 perguntas")
+    esperar_h1(j, "Faltam 7 perguntas")
     abrir_pergunta(j, "clima-ficticio.example")  # a resposta escrita volta no lugar certo
+    pg.click(".detalhes-da-empresa summary")
     assert pg.input_value(".outra-resposta:visible") == "Até 90 dias"
     ir(j, 6)
     assert "Qual é a base legal de cada tipo de cookie?" in pg.inner_text(".o-que-falta")
@@ -248,7 +255,7 @@ def test_conferir_e_um_clique_e_corrigir_abre_so_aquele_item(janela):
     pg = j.pg
     abrir_pergunta(j, "O que carrega sempre")
     assert pg.locator(".item").count() == 2 and pg.locator(".pergunta select:visible").count() == 0
-    pg.click("button[aria-label='Corrigir: Google Fonts']")
+    pg.click("button[aria-label='Mudar: Google Fonts']")
     assert pg.locator(".pergunta select:visible").count() == 1
     pg.select_option(".pergunta select:visible", label="Só com permissão: recurso extra")
     assert "Só com permissão: recurso extra" in pg.inner_text(".item:has-text('Google Fonts') .item-resumo")
@@ -264,59 +271,110 @@ def situacoes(j):
     return {k for k, v in trabalho["situacoes"].items() if v["situacao"] == "respondida"}, trabalho["respostas"]
 
 
-ENCARREGADO = ".bloco-do-orgao:has-text('Encarregado de dados') input >> nth=0"
+DO_ORGAO = {"encarregado", "direitos"}  # no exemplo, os dois já têm sugestão e ainda não têm confirmação
 
 
-def test_seguir_sem_mexer_confirma_so_o_que_foi_achado(janela):
+def test_passar_pela_tela_2_nao_confirma_os_dados_do_orgao(janela):
     j = janela()
     abrir_exemplo(j)
-    assert j.pg.input_value(ENCARREGADO) == "Pessoa Encarregada de Exemplo"
-    achados = j.pg.locator(".bloco-do-orgao:has-text('Encarregado de dados') .achado a")
-    assert achados.first.get_attribute("href") == "https://www.vilaficticia.example/privacidade"
-    ir(j, 1)
-    assert not {"encarregado", "direitos"} & situacoes(j)[0]  # voltar não confirma nada
-    ir(j, 2)
-    ir(j, 3)
-    respondidas, respostas = situacoes(j)
-
-    assert {"encarregado", "direitos"} <= respondidas
-    assert respostas["encarregado.nome"] == "Pessoa Encarregada de Exemplo"
-    assert j.falhas == []
-
-
-def test_endereco_inventado_pela_ferramenta_nao_se_confirma_sozinho(janela):
-    j = janela()
-    t = exemplo()
-    t["situacoes"].pop("publicacao")
-    for campo in [c for c in t["respostas"] if c.startswith(("politica.", "privacidade."))]:
-        t["respostas"].pop(campo)
-    carregar(j, t)
-    ir(j, 3)
-    respondidas, _ = situacoes(j)
-    assert "encarregado" in respondidas and "publicacao" not in respondidas
-
-
-def test_corrigir_o_encarregado_na_tela_do_que_encontramos(janela):
-    j = janela()
-    abrir_exemplo(j)
-    j.pg.fill(ENCARREGADO, "Fulana de Tal")
+    assert j.pg.locator("#conteudo input").count() == 0  # o formulário saiu daqui
     j.pg.click("#continuar")
     titulo_da_etapa(j, 3)
     respondidas, respostas = situacoes(j)
-    assert "encarregado" in respondidas and respostas["encarregado.nome"] == "Fulana de Tal"
-    ir(j, 2)
-    assert j.pg.input_value(ENCARREGADO) == "Fulana de Tal"
-    j.pg.fill(ENCARREGADO, "")
-    ir(j, 3)
-    j.pg.wait_for_selector(".pergunta")
-    assert "encarregado.nome" not in situacoes(j)[1]  # apagar não deixa o nome antigo valendo
+    assert not DO_ORGAO & respondidas and "encarregado.nome" not in respostas
+    assert j.falhas == []
 
 
-def test_lista_de_quesitos_e_dados_dos_cookies_aparecem(janela):
+def test_encarregado_se_confirma_com_um_clique_e_diz_de_onde_veio(janela):
+    j = janela()
+    abrir_exemplo(j, 3)
+    abrir_pergunta(j, "Quem é o encarregado")
+    assert j.pg.locator(".indice button:has-text('Quem é o encarregado')").count() == 1  # sem repetir
+    assert j.pg.input_value(".pergunta input >> nth=0") == "Pessoa Encarregada de Exemplo"
+    assert j.pg.locator(".pergunta .achado a").first.get_attribute("href") == "https://www.vilaficticia.example/privacidade"
+    seguir(j)
+    respondidas, respostas = situacoes(j)
+    assert "encarregado" in respondidas and respostas["encarregado.nome"] == "Pessoa Encarregada de Exemplo"
+
+
+def test_detalhes_da_empresa_ficam_recolhidos_com_resumo(janela):
+    j = janela(375, 740)
+    abrir_exemplo(j, 3)
+    pg = j.pg
+    detalhes = pg.locator(".detalhes-da-empresa")
+    assert detalhes.locator("summary").inner_text() == "Detalhes da empresa (já sugeridos)"
+    resumo = pg.locator(".detalhes-da-empresa + p")
+    assert resumo.inner_text().startswith("De quem é: clima-ficticio.example · País: ")
+    assert "Papel: Controlador · Prazo: " in resumo.inner_text()
+    assert pg.locator(".pergunta select:visible").count() == 1  # à vista, só "O que ele faz"
+    detalhes.locator("summary").click()
+    assert pg.locator(".pergunta select:visible").count() == 4
+    pg.select_option("label:has-text('Em que país fica') + select", label="Brasil")
+    assert "País: Brasil" in resumo.inner_text() and "com a sua resposta" in detalhes.locator("summary").inner_text()
+    pg.fill("label:has-text('De quem é') + input", "")
+    detalhes.locator("summary").click()
+    assert "De quem é: falta responder" in resumo.inner_text()
+    pg.click(".opcao-de-resposta:has-text('recurso extra')")
+    pg.click(".pergunta button[type=submit]")
+    pg.wait_for_selector(".detalhes-da-empresa .erro:visible")  # o erro abre a parte recolhida
+    assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth") and j.falhas == []
+
+
+def test_dado_pessoal_aparece_junto_de_cada_cookie(janela):
     j = janela()
     abrir_exemplo(j)
+    assert "É dado pessoal?" not in j.pg.inner_text("#conteudo")
+    ir(j, 3)
+    abrir_pergunta(j, "Está certo o que dizemos de cada cookie")
+    item = j.pg.locator(".item:has(h3:has-text('VISITOR_INFO1_LIVE'))")
+    assert "É dado pessoal? Provável" in item.inner_text()
+    assert j.pg.locator(".item .estimativa").count() == j.pg.locator(".item").count()
+    j.pg.click("text=Como estimamos se é dado pessoal")
+    assert "p. 8-9" in j.pg.inner_text(".pergunta")
+    item.get_by_text("Mudar").click()
+    item.locator(".marcar:has-text('Só um sim ou não')").click()
+    assert "Refazemos a estimativa" in item.inner_text()  # a antiga não vale para a resposta nova
+    abrir_pergunta(j, "clima_cidade")
+    assert "É dado pessoal? Pouco provável" in j.pg.inner_text(".pergunta") and "undefined" not in j.pg.inner_text(".pergunta")
+    assert j.falhas == []
+
+
+@pytest.mark.parametrize("largura", [1280, 375])
+def test_tela_2_mostra_o_resumo_os_pontos_e_todos_os_cookies(janela, largura):
+    j = janela(largura, 740)
+    abrir_exemplo(j)
+    assert j.pg.locator(".cartao-da-parte").count() == 4
+    assert j.pg.locator(".problema").count() == 7 and j.pg.locator(".problema[open]").count() == 0
+    assert "Todos os cookies encontrados (5)" in j.pg.inner_text("#conteudo") and j.pg.locator(".codigo").count() == 0
+    linhas = j.pg.locator(".de-cookies tbody tr")
+    assert linhas.count() == 5
+    for nome in ("JSESSIONID", "_ga", "_ga_FICTICIO", "VISITOR_INFO1_LIVE", "clima_cidade"):
+        assert linhas.filter(has=j.pg.get_by_text(nome, exact=True)).count() == 1
+    j.pg.locator(".problema summary").first.click()
+    assert "Por que importa" in j.pg.locator(".problema[open]").inner_text()
+    assert j.pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert j.fora == [] and j.falhas == []
+
+
+def test_relatorio_abre_a_parte_e_volta(janela):
+    j = janela()
+    abrir_exemplo(j)
+    abrir_relatorio(j)
+    j.pg.go_back()
+    j.pg.wait_for_selector(".problema")
+    abrir_relatorio(j)
+    j.pg.click("#navegacao button:has-text('Voltar')")
+    j.pg.wait_for_selector(".problema")
+    titulo_da_etapa(j, 2)
+    assert j.falhas == []
+
+
+def test_lista_de_quesitos_aparece(janela):
+    j = janela()
+    abrir_exemplo(j)
+    abrir_relatorio(j)
     texto = j.pg.inner_text("#conteudo")
-    assert "Lista de quesitos" in texto and "Não se aplica" in texto and "É dado pessoal?" in texto
+    assert "Lista de quesitos" in texto and "Não se aplica" in texto
     assert "Dados que vão para a política nova" in texto and "O que a ferramenta não avalia" in texto
     assert "Tipo de escolha: só aceitar." in texto and not re.search("Decida você|Olhar à mão|Não verificado|Informação$", texto, re.M)
     assert j.pg.locator(".quadro .codigo").filter(has_text=re.compile(r"^\s*[A-E]\d+( e [A-E]\d+)?$")).count() == 21
@@ -335,8 +393,9 @@ def test_o_que_o_robo_viu_aparece_com_foto_e_como_sugestao(janela, monkeypatch, 
     analisar(j, "www.vilaficticia.example")
     titulo_da_etapa(j, 2)
     assert j.pg.locator(".problema:has-text('continuam depois de rejeitar')").count() == 1
+    abrir_relatorio(j)
     linha = j.pg.locator(".quadro tr").filter(has=j.pg.locator(".codigo", has_text=re.compile(r"^\s*C1\s*$")))
-    assert "Corrigir" in linha.inner_text() and "Sugestão: confira" in linha.inner_text()
+    assert "Corrigir" in linha.inner_text() and "Conferir" in linha.inner_text()
     linha.get_by_text("Ver foto").click()
     j.pg.wait_for_function("() => document.querySelector('img.foto')?.naturalWidth > 0")
     assert j.pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -344,31 +403,33 @@ def test_o_que_o_robo_viu_aparece_com_foto_e_como_sugestao(janela, monkeypatch, 
     assert j.fora == [] and j.falhas == []
 
 
-def test_nao_exibir_tira_da_previa_avisa_o_risco_e_volta(janela):
+def test_nao_exibir_so_nos_textos_de_apoio(janela):
     j = janela()
     abrir_exemplo(j, 4)
     pg = j.pg
-    titulo = pg.input_value("[id='texto-banner.titulo']")
     previa = pg.frame_locator("iframe")
-    previa.get_by_text(titulo).wait_for()
-    caixa = pg.get_by_label("Não exibir: Texto do aviso")
-    texto = pg.input_value("[id='texto-banner.texto']")
+    texto = pg.input_value("[id='texto-banner.titulo']")
+    previa.get_by_text(texto).wait_for()
+    caixa = pg.get_by_label("Não exibir: Título")
+    assert pg.locator(".nao-exibir").count() == 1  # no banner, só o título
     caixa.check()
     previa.get_by_text(texto).wait_for(state="detached")
-    assert "art. 5º, XII" in pg.inner_text(".risco:visible")
-    assert pg.is_disabled("[id='texto-banner.texto']")
+    assert "continua no banner" in pg.inner_text(".risco:visible")
+    assert pg.is_disabled("[id='texto-banner.titulo']")
     endereco = pg.url
     pg.goto("about:blank")
     pg.goto(endereco)  # a escolha fica guardada
     titulo_da_etapa(j, 4)
-    caixa = pg.get_by_label("Não exibir: Texto do aviso")
+    caixa = pg.get_by_label("Não exibir: Título")
     assert caixa.is_checked()
     caixa.uncheck()
     previa.get_by_text(texto).wait_for()
     pg.click(".abas >> text=Política de cookies")
-    previa.get_by_role("heading", name="Com quem os dados são compartilhados").wait_for()
-    pg.get_by_label("Não exibir: Com quem os dados são compartilhados").check()
-    previa.get_by_role("heading", name="Com quem os dados são compartilhados").wait_for(state="detached")
+    previa.get_by_role("heading", name="O que são cookies").wait_for()
+    assert pg.locator(".nao-exibir").count() == 4
+    pg.get_by_label("Não exibir: O que são cookies").check()
+    previa.get_by_role("heading", name="O que são cookies").wait_for(state="detached")
+    assert previa.get_by_role("heading", name="Com quem os dados são compartilhados").is_visible()
     assert j.fora == [] and j.falhas == []
 
 
@@ -418,6 +479,46 @@ def test_nao_ha_arquivo_para_abrir_nem_para_salvar(janela):
     assert "Salvar" not in j.pg.inner_text("body") and "Guardado neste navegador" in j.pg.inner_text("#trabalho-aberto")
 
 
+@pytest.mark.parametrize("largura", [1280, 375])
+def test_escolher_as_cores_dos_botoes(janela, largura):
+    j = janela(largura, 740)
+    abrir_exemplo(j, 4)
+    pg = j.pg
+    dentro = pg.frame_locator("iframe")
+    dentro.locator("#bc-aceitar").wait_for()
+    fundo = lambda id_: dentro.locator(id_).evaluate("e => getComputedStyle(e).backgroundColor")
+    pintado = lambda id_, cor: pg.wait_for_function(
+        "([id, cor]) => getComputedStyle(document.querySelector('iframe').contentDocument.querySelector(id)).backgroundColor === cor", arg=[id_, cor])
+
+    assert pg.is_checked("#mesma-cor") and not pg.is_visible("#cor-rejeitar")
+    pg.fill("#cor-aceitar", "1B7A3D")
+    pg.press("#cor-aceitar", "Tab")
+    pintado("#bc-aceitar", "rgb(27, 122, 61)")
+    assert fundo("#bc-rejeitar") == "rgb(27, 122, 61)" and pg.locator("text=recomendamos a mesma cor").count() == 0
+
+    pg.uncheck("#mesma-cor")
+    pg.fill("[aria-label='“Rejeitar”: escolher na paleta']", "#6b3fa0")
+    pintado("#bc-rejeitar", "rgb(107, 63, 160)")
+    assert fundo("#bc-aceitar") == "rgb(27, 122, 61)" and pg.input_value("#cor-rejeitar") == "#6b3fa0"
+    pg.wait_for_selector("text=recomendamos a mesma cor")
+    medida = lambda id_: dentro.locator(id_).evaluate("e => [e.offsetWidth, e.offsetHeight]")
+    assert medida("#bc-aceitar") == medida("#bc-rejeitar")
+    assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    pg.fill("#cor-aceitar", "verde")
+    pg.press("#cor-aceitar", "Tab")
+    assert pg.is_visible("text=Use o código com #") and fundo("#bc-aceitar") == "rgb(27, 122, 61)"
+
+    pg.reload()  # a escolha fica guardada
+    dentro.locator("#bc-aceitar").wait_for()
+    assert pg.input_value("#cor-rejeitar") == "#6b3fa0"
+    pg.check("#mesma-cor")
+    pintado("#bc-rejeitar", "rgb(27, 122, 61)")
+    pg.click("text=Voltar às cores originais")
+    pintado("#bc-rejeitar", "rgb(11, 92, 138)")
+    assert j.falhas == [] and j.fora == []
+
+
 def test_mudar_o_texto_muda_a_previa_e_da_para_voltar(janela):
     j = janela()
     abrir_exemplo(j, 4)
@@ -464,7 +565,7 @@ def test_o_que_foi_respondido_volta_no_dia_seguinte(janela):
     titulo_da_etapa(j, 4)
     assert j.pg.input_value("[id='texto-banner.titulo']") == "Título da prefeitura"
     ir(j, 3)
-    esperar_h1(j, "Faltam 7 perguntas")
+    esperar_h1(j, "Faltam 8 perguntas")
     abrir_pergunta(j, "Quem é o encarregado")
     assert j.pg.input_value(".pergunta input >> nth=0") == "Fulana de Tal"
 
@@ -518,9 +619,11 @@ def test_da_para_usar_so_com_o_teclado(janela):
     ate("Abrir o exemplo")
     pg.keyboard.press("Enter")
     pg.wait_for_selector(".problema")
+    ate("Corrigir")
+    pg.keyboard.press("Enter")
     ate("Detalhes técnicos")
     pg.keyboard.press("Enter")
-    assert pg.locator(".problema details[open]").count() == 1
+    assert pg.locator(".problema[open] details[open]").count() == 1
     ate("Continuar")
     pg.keyboard.press("Enter")
     pg.wait_for_selector(".pergunta")
@@ -528,6 +631,8 @@ def test_da_para_usar_so_com_o_teclado(janela):
     pg.keyboard.press("ArrowDown")  # nas opções, a seta escolhe
     ate("O que ele faz")
     pg.keyboard.press("ArrowDown")
+    ate("Detalhes da empresa")
+    pg.keyboard.press("Enter")
     ate("Em que país fica")
     pg.keyboard.press("ArrowDown")
     ate("Papel da empresa")
@@ -536,7 +641,7 @@ def test_da_para_usar_so_com_o_teclado(janela):
     pg.keyboard.press("ArrowDown")
     ate("Responder e seguir")
     pg.keyboard.press("Enter")
-    esperar_h1(j, "Faltam 5 perguntas")
+    esperar_h1(j, "Faltam 7 perguntas")
     pg.wait_for_function("() => document.activeElement.tagName === 'H2'")  # o foco já está na pergunta nova
     ate("Continuar")
     pg.keyboard.press("Enter")
@@ -570,7 +675,7 @@ def test_demonstracao_segura_libera_e_volta_a_segurar(janela):
     clima = {"https://tempo.clima-ficticio.example/recurso.js"}
     assert pedidos_simulados(j) == clima  # não classificado: liberado, com aviso
     texto = j.pg.inner_text(".painel-narracao")
-    assert "Ainda não escolheu" in texto and "Aviso para a prefeitura" in texto
+    assert "Ainda não escolheu" in texto and "Falta responder" in texto
 
     s.locator("#bc-rejeitar").click()
     texto = esperar_frase(j, "Você rejeitou.")
@@ -820,13 +925,14 @@ def test_o_que_a_politica_do_site_diz_aparece_com_trecho_e_link(janela, largura)
     j = janela(largura, 800)
     abrir_exemplo(j)
     assert j.pg.locator(".problema:has-text('A política publicada parece incompleta')").count() == 1
+    abrir_relatorio(j)
     linha = lambda id_: j.pg.locator(".quadro tr").filter(has=j.pg.locator(".codigo", has_text=re.compile(rf"^\s*{id_}\s*$")))
     d1 = linha("D1 e D2")
     assert "Certo" in d1.inner_text() and d1.locator("blockquote.trecho").count() >= 1
     link = d1.locator("blockquote.trecho a").first.get_attribute("href")
     assert link.startswith("https://www.vilaficticia.example/privacidade#:~:text=")
     d4 = linha("D4")
-    assert "Analisar" in d4.inner_text() and "Sugestão: confira" in d4.inner_text() and d4.locator("details[open]").count() == 0
+    assert "Analisar" in d4.inner_text() and "Conferir" in d4.inner_text() and d4.locator("details[open]").count() == 0
     assert d4.locator("a[href='https://www.vilaficticia.example/privacidade']").count() == 1
     assert "leitura da política" in j.pg.inner_text("#conteudo")
     assert j.pg.evaluate("document.documentElement.scrollWidth <= innerWidth")

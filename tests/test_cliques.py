@@ -93,7 +93,7 @@ def test_aviso_so_com_aceitar_nao_recebe_clique(testar):
     assert robo["cliques"] == [] and sorted(fotos) == ["1-antes"]
     vistos = quesitos(auditoria() | {"robo": robo})
     assert resultados(auditoria() | {"robo": robo}) == dict.fromkeys(DO_AVISO, "nao_se_aplica") | {"B8": "certo", "B9": "analisar"}
-    assert vistos["B9"]["visto"].startswith("O aviso não tem botão de rejeitar. Em sites assim, quase nunca")  # questão 60
+    assert vistos["B9"]["visto"].startswith("O banner não tem botão de rejeitar. Em sites assim, quase nunca")  # questão 60
 
 
 def test_aviso_que_so_aparece_na_segunda_vez(testar):
@@ -101,7 +101,7 @@ def test_aviso_que_so_aparece_na_segunda_vez(testar):
     assert robo["aviso"] == "recarga"
     vistos = quesitos(sem_aviso("atencao") | {"robo": robo})
     assert vistos["B1"]["resultado"] == "analisar" and "segunda vez" in vistos["B1"]["visto"]
-    assert vistos["C1"]["visto"] == "O aviso não tem botão de rejeitar."
+    assert vistos["C1"]["visto"] == "O banner não tem botão de rejeitar."
 
 
 def test_explicacao_dentro_do_rotulo_nao_vira_nome():
@@ -396,7 +396,7 @@ def test_sem_rejeitar_a_recusa_e_feita_pelo_painel(testar):
     assert {i: resultados(a)[i] for i in ("B9", "C1", "C2")} == {"B9": "certo", "C1": "certo", "C2": "certo"}
     assert {i: resultados(b)[i] for i in ("C1", "C2")} == {"C1": "corrigir", "C2": "corrigir"}
     c1 = quesitos(b)["C1"]["visto"]
-    assert c1.startswith("Sem “Rejeitar” no aviso, recusamos pelo painel: desligamos Desempenho e salvamos. ")
+    assert c1.startswith("Sem “Rejeitar” no banner, recusamos pelo painel: desligamos Desempenho e salvamos. ")
     assert bom["mudar"]["reabriu"] and "Depois de recusar, clicamos em “Preferências de cookies”" in quesitos(a)["B9"]["visto"]
 
 

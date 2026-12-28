@@ -39,22 +39,27 @@ def avaliar(guarda: str, dura_so_a_visita: bool, publicidade: bool = False) -> s
 
 
 def avaliar_conteudos(dados: dict, p: Preenchimento) -> list[dict]:
-    """Um item por cookie ou informação guardada. Vale primeiro o que a pessoa respondeu."""
+    """Um item por cookie ou informação guardada. Vale primeiro o que a pessoa respondeu.
+
+    "campo" é o id do campo "O que guarda", para a tela mostrar a estimativa junto dele.
+    """
     linhas = []
     for c in dados["cookies"]:
         if c["situacao"] != Situacao.GRAVADO:
             continue
         dono = "Este site" if c["origem_propria"] else empresa_do_endereco(c["origem"] or f"https://{c['dominio']}/")
-        guarda = p.resposta(f"{chave_do_cookie(c)}.dados", descrever(c, dados).get("dados") or "")
-        linhas.append(_linha(c["nome"], dono, guarda, c["sessao"], c["categoria"] == PUBLICIDADE))
+        campo = f"{chave_do_cookie(c)}.dados"
+        guarda = p.resposta(campo, descrever(c, dados).get("dados") or "")
+        linhas.append(_linha(campo, c["nome"], dono, guarda, c["sessao"], c["categoria"] == PUBLICIDADE))
     for i in dados["local_storage"]:
         quem = quem_gravou(i)
-        guarda = p.resposta(f"armazenamento:{i['chave']}.dados", descrever_item(i, dados).get("dados") or "")
-        linhas.append(_linha(i["chave"], None if quem.startswith("[") else quem, guarda, False))
+        campo = f"armazenamento:{i['chave']}.dados"
+        guarda = p.resposta(campo, descrever_item(i, dados).get("dados") or "")
+        linhas.append(_linha(campo, i["chave"], None if quem.startswith("[") else quem, guarda, False))
     ordem = (SIM, PROVAVEL, DEPENDE, SEM_PISTA, POUCO)
     return sorted(linhas, key=lambda x: ordem.index(x["grau"]))
 
 
-def _linha(nome: str, dono: str | None, guarda: str, dura_so_a_visita: bool, publicidade: bool = False) -> dict:
+def _linha(campo: str, nome: str, dono: str | None, guarda: str, dura_so_a_visita: bool, publicidade: bool = False) -> dict:
     grau = avaliar(guarda, dura_so_a_visita, publicidade)
-    return {"nome": nome, "dono": dono or "Não identificado", "guarda": guarda or "Não sabemos.", "grau": grau, "motivo": MOTIVOS[grau]}
+    return {"campo": campo, "nome": nome, "dono": dono or "Não identificado", "guarda": guarda, "grau": grau, "motivo": MOTIVOS[grau]}

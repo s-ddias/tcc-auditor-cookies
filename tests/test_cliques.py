@@ -75,14 +75,14 @@ def test_quem_respeita_e_quem_ignora_a_recusa_recebem_respostas_diferentes(testa
     assert all(f.startswith(b"\x89PNG") for f in fotos.values())
 
     a, b = com_botoes(True, True, robo=bom), com_botoes(True, True, robo=ruim)
-    certos = {"B5": "analisar", "B6": "certo", "B8": "certo", "B9": "analisar", "B10": "informacao"}
+    certos = {"B5": "certo", "B6": "certo", "B8": "certo", "B9": "analisar", "B10": "certo"}
     assert resultados(a) == certos | {"B7": "certo", "C1": "certo", "C2": "certo"}
     assert resultados(b) == certos | {"B7": "corrigir", "C1": "corrigir", "C2": "corrigir"}
     assert all(quesitos(a)[i]["sugestao"] for i in DO_AVISO)
     assert quesitos(b)["C1"]["visto"] == "Continuam depois de rejeitar: _ga."
     assert quesitos(b)["C2"]["visto"] == "Ainda recebem dados: Google Analytics."
     b5 = quesitos(a)["B5"]
-    assert b5["visto"].startswith("Cada tipo tem uma explicação") and "Contam as visitas" in " ".join(b5["evidencias"])
+    assert b5["visto"].startswith("Cada categoria tem uma descrição") and "Contam as visitas" in " ".join(b5["evidencias"])
 
     novos = lambda x: {p["id"] for p in contar_achados(x)["problemas"]} & set(DO_AVISO)
     assert novos(a) == set() and novos(b) == {"B7", "C1", "C2"}
@@ -109,8 +109,41 @@ def test_explicacao_dentro_do_rotulo_nao_vira_nome():
     opcoes = [{"nome": texto[:80], "texto": texto, "marcada": True, "travada": False}]
     robo = {"cliques": [], "opcoes": opcoes, "itens": avaliar_opcoes(opcoes), "aviso": "abertura", "botoes": {"configurar": ["Personalizar"]}}
     vistos = quesitos(com_botoes(False, True, robo=robo))
-    assert vistos["B5"]["visto"].startswith("Cada tipo tem uma explicação")
+    assert vistos["B5"]["visto"].startswith("Cada categoria tem uma descrição")
     assert vistos["B7"]["visto"] == "Já vem ligado: Estatística Recomendados para a prefeitura…"
+
+
+# Questão 61 (decidida em 19/12/2026): o B10 depende do tipo de lista, e não do número de opções
+POR_COOKIE = "".join(f"<div><label><input type=checkbox> {nome}</label></div>" for nome in (
+    '"_ga*" - Medição de visitas', '"avisosLidos" - Avisos que a pessoa já leu', '"ultimoLogin" - Dados do último acesso'))
+PAGINAS["/uma-caixa-por-cookie"] = f"""<!doctype html><meta charset=utf-8><p>Prefeitura de Vila Fictícia</p>
+<div id=aviso style="position:fixed;bottom:0;left:0;right:0;background:#fff">Usamos cookies.
+ <button>Aceitar</button> <button>Rejeitar</button> <button onclick="painel.hidden = false">Personalizar</button>
+ <div id=painel hidden>Escolha os cookies. {POR_COOKIE}</div></div>"""
+
+
+def test_uma_caixa_por_cookie_e_para_analisar_e_nunca_para_corrigir(testar):
+    robo, _ = testar("/uma-caixa-por-cookie")
+    a = com_botoes(True, True, robo=robo)
+    b10 = quesitos(a)["B10"]
+    assert b10["visto"].startswith("São 3 opções, uma para cada cookie.") and b10["resultado"] == "analisar" and b10["sugestao"]
+    assert "B10" not in {p["id"] for p in contar_achados(a)["problemas"]}
+
+
+@pytest.mark.parametrize("nomes, resultado, trecho", [
+    (["Necessários (sempre ativo)", "Analytics", "Cookies de terceiros", "Cookies não necessários"], "certo", "uma para cada tipo"),
+    ([f"Cookies de marketing {n}" for n in range(12)], "certo", "São 12 opções"),  # o número não decide
+    (["Necessários"], "certo", "Há 1 opção, para um tipo"),
+    (["idioma", "_ga"], "analisar", "uma para cada cookie"),  # "idioma" foi visto na visita
+    (["Necessários", "Marketing", "_ga", "_gid"], "analisar", "pelo menos 2 são cookies avulsos"),
+    (["Google Analytics", "YouTube"], "analisar", "não deu para saber"),  # serviços: nem tipo, nem cookie
+])
+def test_b10_olha_o_tipo_de_lista(nomes, resultado, trecho):
+    opcoes = [{"nome": n, "texto": n, "marcada": False, "travada": False} for n in nomes]
+    robo = {"cliques": [], "opcoes": opcoes, "itens": avaliar_opcoes(opcoes), "aviso": "abertura", "botoes": {"configurar": ["Personalizar"]}}
+    a = com_botoes(True, True, robo=robo)
+    b10 = quesitos(a | {"cookies": [*a["cookies"], a["cookies"][0] | {"nome": "idioma"}]})["B10"]
+    assert b10["resultado"] == resultado and trecho in b10["visto"]
 
 
 def test_cancelar_para_o_robo(testar):
@@ -127,8 +160,8 @@ def test_robo_que_nao_roda_nao_derruba_a_analise(tmp_path, monkeypatch, alvo, tr
     robo, fotos = cliques.testar_aviso("http://127.0.0.1:1", tmp_path, threading.Event())
     assert set(robo) == {"erro"} and fotos == {}
     a = com_botoes(True, True, robo=robo)
-    assert resultados(a) == dict.fromkeys(DO_AVISO, "a_mao")
-    assert quesitos(a)["C1"]["visto"].startswith(robo["erro"])
+    assert resultados(a) == dict.fromkeys(DO_AVISO, "analisar")
+    assert quesitos(a)["C1"]["nao_testado"] and quesitos(a)["C1"]["visto"].startswith(f"Não deu para testar. {robo['erro']}")
 
 
 # O que não se aplica
@@ -169,7 +202,8 @@ def test_botao_que_falta_tira_so_o_que_depende_dele(rejeitar, configurar, fora):
 def test_analise_antiga_sem_robo_continua_abrindo():
     a = com_botoes(True, True)
     a.pop("robo")
-    assert resultados(a) == dict.fromkeys(DO_AVISO, "a_mao")
+    assert resultados(a) == dict.fromkeys(DO_AVISO, "analisar")
+    assert all(quesitos(a)[i]["nao_testado"] for i in DO_AVISO)
 
 
 def test_conclusoes_da_auditoria_nao_mudam():
@@ -211,7 +245,7 @@ def test_explicacao_abaixo_do_titulo_tambem_e_lida(testar):
     robo, _ = testar("/titulo-separado")
     assert [o["nome"] for o in robo["opcoes"]] == ["Cookies funcionais", "Cookies de desempenho"]
     b5 = quesitos(com_botoes(True, True, robo=robo))["B5"]
-    assert b5["visto"].startswith("Cada tipo tem uma explicação") and "necessários ao mapa" in b5["evidencias"][0]
+    assert b5["visto"].startswith("Cada categoria tem uma descrição") and "necessários ao mapa" in b5["evidencias"][0]
     assert resultados(com_botoes(True, True, robo=robo))["B7"] == "corrigir"
 
 
@@ -268,7 +302,7 @@ def test_a_escolha_volta_por_um_icone_sem_texto(testar):
     assert "5-mudar" in fotos
     robo["fotos"] = {"codigo": "x", "nomes": sorted(fotos)}  # como a visita guarda
     b9 = quesitos(com_botoes(True, False, robo=robo))["B9"]
-    assert b9["resultado"] == "analisar" and b9["sugestao"]  # achar o ícone não prova que ele é fácil de ver
+    assert b9["resultado"] == "certo" and b9["sugestao"]  # decisão de 19/12/2026: achar basta, mesmo se for quase escondido
     assert b9["visto"].startswith("Depois de recusar, clicamos em “Preferências de cookies” e a escolha abriu de novo.")
     assert b9["fotos"] == ["4-recarregado", "5-mudar"]
 
@@ -304,7 +338,7 @@ def test_explicacao_recolhida_e_aberta_sem_mexer_nas_caixas(testar):
     assert robo["explicacoes_abertas"] == 2
     assert [(o["nome"], o["marcada"]) for o in robo["opcoes"]] == [("Necessários", True), ("Desempenho", False)]
     vistos = quesitos(com_botoes(True, True, robo=robo))
-    assert vistos["B5"]["visto"] == "Cada tipo tem uma explicação. Parte estava recolhida: abrimos para ler. Leia e diga se está clara."
+    assert vistos["B5"]["visto"] == "Cada categoria tem uma descrição. Parte estava recolhida: abrimos para ler."
     assert "Mantêm a sessão" in vistos["B5"]["evidencias"][0] and "Contam as visitas" in vistos["B5"]["evidencias"][1]
     assert vistos["B7"]["resultado"] == "certo"
 
@@ -314,7 +348,7 @@ def test_servicos_recolhidos_sao_abertos_sem_virar_tipos_novos(testar):
     robo, _ = testar("/servicos-recolhidos")
     assert robo["explicacoes_abertas"] == 1 and [o["nome"] for o in robo["opcoes"]] == ["Analytics"]
     b5 = quesitos(com_botoes(True, True, robo=robo))["B5"]
-    assert b5["visto"] == "Só lemos os nomes dos tipos. Abrimos o que estava recolhido: veja na foto se há explicação."
+    assert b5["visto"] == "Só lemos os nomes das categorias. Abrimos o que estava recolhido: veja na foto se há descrição."
 
 
 def test_destaque_medido_na_tela(testar):
@@ -359,7 +393,7 @@ def test_sem_rejeitar_a_recusa_e_feita_pelo_painel(testar):
     assert ruim["cliques"][-1] == "salvar: Salvar"  # só "Salvar", sem "preferências"
     assert bom["pelo_painel"] == ["Desempenho"] and "3-recusado" in fotos
     a, b = com_botoes(False, True, robo=bom), com_botoes(False, True, robo=ruim)
-    assert {i: resultados(a)[i] for i in ("B9", "C1", "C2")} == {"B9": "analisar", "C1": "certo", "C2": "certo"}
+    assert {i: resultados(a)[i] for i in ("B9", "C1", "C2")} == {"B9": "certo", "C1": "certo", "C2": "certo"}
     assert {i: resultados(b)[i] for i in ("C1", "C2")} == {"C1": "corrigir", "C2": "corrigir"}
     c1 = quesitos(b)["C1"]["visto"]
     assert c1.startswith("Sem “Rejeitar” no aviso, recusamos pelo painel: desligamos Desempenho e salvamos. ")
@@ -373,12 +407,12 @@ def test_painel_sem_botao_de_salvar_fica_para_uma_pessoa(testar, caminho):
     assert robo["painel"] == "Não achamos o botão de salvar a escolha no painel."
     assert not any(c.startswith(("aceitar", "salvar")) for c in robo["cliques"])
     vistos = quesitos(com_botoes(False, True, robo=robo))
-    assert vistos["C1"]["resultado"] == vistos["B9"]["resultado"] == "a_mao"
-    assert vistos["C1"]["visto"].startswith("Sem “Rejeitar”, abrimos o painel, mas não achamos como salvar a escolha.")
+    assert vistos["C1"]["nao_testado"] and vistos["B9"]["nao_testado"]
+    assert vistos["C1"]["visto"].startswith("Não deu para testar. Sem “Rejeitar”, abrimos o painel, mas não achamos como salvar a escolha.")
 
 
 def test_analise_antiga_sem_rejeitar_continua_como_antes():
     """Robô de antes da questão 60: não tentou o painel, e o C1 não se aplica."""
     robo = {"cliques": ["configurar: Personalizar"], "itens": [], "aviso": "abertura", "botoes": {"configurar": ["Personalizar"]}}
     vistos = quesitos(com_botoes(False, True, robo=robo))
-    assert vistos["C1"]["resultado"] == "nao_se_aplica" and vistos["B9"]["resultado"] == "a_mao"
+    assert vistos["C1"]["resultado"] == "nao_se_aplica" and vistos["B9"]["nao_testado"]

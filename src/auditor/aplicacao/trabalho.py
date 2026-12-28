@@ -20,7 +20,7 @@ from . import pendencias as regras_das_pendencias
 from .achados import contar_achados
 from .dados_pessoais import avaliar_conteudos
 from .pendencias import CONFERIR, DEFINIR, PREENCHER, RESPONDIDA, SIM, Pendencia
-from .quesitos import listar_quesitos
+from .quesitos import NAO_AVALIA, dados_da_politica, listar_quesitos, resumir_aviso
 from .recursos import (
     a_classificar, categoria, categorias_presentes, conhecidos, necessarios_classificados, opcionais_classificados,
 )
@@ -246,6 +246,9 @@ def visao(trabalho: Trabalho) -> dict:
         "secoes": [{"id": id_, "nome": nome} for id_, nome in SECOES.items()],
         "riscos": RISCOS,
         "quesitos": listar_quesitos(trabalho.auditoria),
+        "resumo_do_aviso": resumir_aviso(trabalho.auditoria),
+        "dados_da_politica": dados_da_politica(trabalho.auditoria),
+        "nao_avalia": [{"titulo": titulo, "porque": porque} for titulo, porque in NAO_AVALIA],
         "conteudos": avaliar_conteudos(trabalho.dados, trabalho.preenchimento),
         "banner": trabalho.banner,
         "politica": trabalho.politica(),

@@ -10,6 +10,7 @@ import re
 
 from ..normalizador import Situacao
 from ..rascunho import Preenchimento, chave_do_cookie, descrever, descrever_item, empresa_do_endereco, quem_gravou
+from ..regras import PUBLICIDADE
 
 SIM, PROVAVEL, DEPENDE, POUCO, SEM_PISTA = "sim", "provavel", "depende", "pouco", "sem_pista"
 MOTIVOS = {
@@ -29,10 +30,12 @@ PISTAS = (
 )
 
 
-def avaliar(guarda: str, dura_so_a_visita: bool) -> str:
+def avaliar(guarda: str, dura_so_a_visita: bool, publicidade: bool = False) -> str:
+    """Código de publicidade é provável mesmo durando só a visita: o Guia diz que esses cookies permitem
+    identificar a pessoa e montar perfis (questão 58, decidida em 28/12/2026)."""
     dentro = guarda.split("Enviado a")[0]  # o que vai junto com o cookie é outro assunto
     grau = next((grau for grau, pista in PISTAS if pista.search(dentro)), SEM_PISTA)
-    return PROVAVEL if grau == DEPENDE and not dura_so_a_visita else grau
+    return PROVAVEL if grau == DEPENDE and (publicidade or not dura_so_a_visita) else grau
 
 
 def avaliar_conteudos(dados: dict, p: Preenchimento) -> list[dict]:
@@ -43,7 +46,7 @@ def avaliar_conteudos(dados: dict, p: Preenchimento) -> list[dict]:
             continue
         dono = "Este site" if c["origem_propria"] else empresa_do_endereco(c["origem"] or f"https://{c['dominio']}/")
         guarda = p.resposta(f"{chave_do_cookie(c)}.dados", descrever(c, dados).get("dados") or "")
-        linhas.append(_linha(c["nome"], dono, guarda, c["sessao"]))
+        linhas.append(_linha(c["nome"], dono, guarda, c["sessao"], c["categoria"] == PUBLICIDADE))
     for i in dados["local_storage"]:
         quem = quem_gravou(i)
         guarda = p.resposta(f"armazenamento:{i['chave']}.dados", descrever_item(i, dados).get("dados") or "")
@@ -52,6 +55,6 @@ def avaliar_conteudos(dados: dict, p: Preenchimento) -> list[dict]:
     return sorted(linhas, key=lambda x: ordem.index(x["grau"]))
 
 
-def _linha(nome: str, dono: str | None, guarda: str, dura_so_a_visita: bool) -> dict:
-    grau = avaliar(guarda, dura_so_a_visita)
+def _linha(nome: str, dono: str | None, guarda: str, dura_so_a_visita: bool, publicidade: bool = False) -> dict:
+    grau = avaliar(guarda, dura_so_a_visita, publicidade)
     return {"nome": nome, "dono": dono or "Não identificado", "guarda": guarda or "Não sabemos.", "grau": grau, "motivo": MOTIVOS[grau]}

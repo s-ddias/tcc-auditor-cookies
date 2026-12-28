@@ -2,10 +2,7 @@ import { agora, el, plural, recolhido } from "./base.js";
 import { criarCampos } from "./campos.js";
 
 const GRAU = { corrigir: "Corrigir", analisar: "Analisar" };
-const RESULTADO = {
-  certo: "Certo", corrigir: "Corrigir", analisar: "Analisar", informacao: "Informação", a_mao: "Olhar à mão", sem_resposta: "Não verificado",
-  nao_se_aplica: "Não se aplica", decidir: "Decida você",
-};
+const RESULTADO = { certo: "Certo", corrigir: "Corrigir", analisar: "Analisar", nao_se_aplica: "Não se aplica" };
 const DADO_PESSOAL = { sim: "Sim", provavel: "Provável", depende: "Depende", pouco: "Pouco provável", sem_pista: "Não sabemos" };
 const FOTO = {
   "1-antes": "A página ao abrir", "2-configurar": "Depois de clicar em configurar",
@@ -31,7 +28,9 @@ export function telaAchados(app, tela) {
         "“Analisar” não quer dizer que está errado: alguém precisa olhar e decidir. A auditoria viu só a página inicial. " +
         "Outras páginas podem ter outros cookies.")),
     dadosDoOrgao(app),
-    todosOsQuesitos(app.visao.quesitos, app.trabalho.auditoria.robo),
+    todosOsQuesitos(app.visao, app.trabalho.auditoria.robo),
+    dadosDaPolitica(app.visao.dados_da_politica),
+    naoAvalia(app.visao.nao_avalia),
     conteudos(app.visao.conteudos),
   ].filter(Boolean);
 
@@ -125,36 +124,43 @@ function foto(robo, nome) {
 /** O que está escrito na política do site. O link abre a página já no trecho, nos navegadores que sabem fazer isso. */
 function trechos(q) {
   if (!q.trechos.length) return null;
-  const caixa = recolhido(q.trechos.length === 1 ? "Ver o trecho" : `Ver os ${q.trechos.length} trechos`, q.trechos.map(({ texto, onde }) => {
+  return recolhido(q.trechos.length === 1 ? "Ver o trecho" : `Ver os ${q.trechos.length} trechos`, q.trechos.map(({ texto, onde }) => {
     const comeco = texto.split(" | ")[0].replace(/…$/, "").split(" ").slice(0, 8).join(" ");
     const endereco = `${onde.split("#")[0]}#:~:text=${encodeURIComponent(comeco).replaceAll("-", "%2D")}`;
     return el("blockquote", { classe: "trecho" }, el("p", {}, texto),
       el("a", { href: endereco, target: "_blank", rel: "noreferrer" }, "Abrir na página"));
   }));
-  caixa.open = q.resultado === "decidir";
-  return caixa;
 }
 
-function todosOsQuesitos(quesitos, robo) {
+function todosOsQuesitos({ quesitos, resumo_do_aviso: resumoDoAviso }, robo) {
   const grupos = [...new Set(quesitos.map((q) => q.grupo))];
-  const contar = (resultado) => quesitos.filter((q) => q.resultado === resultado).length;
-  const [aMao, foraDeUso] = [contar("a_mao"), contar("nao_se_aplica")];
-  const [decidir, sugestoes] = [contar("decidir"), quesitos.filter((q) => q.sugestao).length];
+  const foraDeUso = quesitos.filter((q) => q.resultado === "nao_se_aplica").length;
+  const naoTestados = quesitos.filter((q) => q.nao_testado).length;
   return secao("Lista de quesitos",
-    el("p", {}, `São ${quesitos.length} quesitos, tirados da LGPD e do Guia de Cookies da ANPD. A ferramenta olhou ${quesitos.length - aMao - foraDeUso}. ` +
+    el("p", {}, `São ${quesitos.length} quesitos, tirados da LGPD e do Guia de Cookies da ANPD. Só entra o que dá para verificar de forma objetiva. ` +
       (foraDeUso ? `${foraDeUso} não ${foraDeUso === 1 ? "se aplica" : "se aplicam"} a este site. ` : "") +
-      (aMao ? `${aMao} ${aMao === 1 ? "depende" : "dependem"} de uma pessoa: são os marcados com “Olhar à mão”.` : "")),
-    sugestoes ? el("p", { classe: "dica" },
+      (naoTestados ? `${naoTestados} não ${naoTestados === 1 ? "pôde ser testado" : "puderam ser testados"}: alguém precisa olhar no site.` : "")),
+    quesitos.some((q) => q.sugestao) ? el("p", { classe: "dica" },
       "“Sugestão” quer dizer que a resposta veio do teste dos botões ou da leitura da política. Os dois podem errar: confira na foto, no trecho ou no site.") : null,
-    decidir ? el("p", { classe: "dica" },
-      "“Decida você” quer dizer que achamos o trecho, mas só uma pessoa pode dizer se ele basta. Não é preciso marcar nada aqui.") : null,
-    ...grupos.map((grupo) => tabela(grupo, ["Quesito", "O que vimos neste site", "Resultado"],
-      quesitos.filter((q) => q.grupo === grupo).map((q) => [
-        [el("strong", {}, q.pergunta), el("span", { classe: "codigo" }, ` ${q.id}`)],
-        [q.visto, q.onde ? [" ", ligar(q.onde)] : null, trechos(q), q.evidencias.length ? recolhido("Ver detalhes", lista(q.evidencias)) : null,
-          q.fotos.map((nome) => foto(robo, nome))],
-        [marca(q.resultado, RESULTADO[q.resultado]), q.sugestao ? el("p", { classe: "dica" }, "Sugestão: confira") : null]]))));
+    ...grupos.map((grupo) => {
+      const doGrupo = quesitos.filter((q) => q.grupo === grupo);
+      return tabela(grupo, ["Quesito", "O que vimos neste site", "Resultado"], doGrupo.map((q) => [
+          [el("strong", {}, q.pergunta), el("span", { classe: "codigo" }, ` ${q.codigo}`)],
+          [q.visto, q.onde ? [" ", ligar(q.onde)] : null, trechos(q), q.evidencias.length ? recolhido("Ver detalhes", lista(q.evidencias)) : null,
+            q.fotos.map((nome) => foto(robo, nome))],
+          [marca(q.resultado, RESULTADO[q.resultado]), q.sugestao ? el("p", { classe: "dica" }, "Sugestão: confira") : null]]),
+        doGrupo[0].id[0] === "B" ? resumoDoAviso : null);
+    }));
 }
+
+const dadosDaPolitica = (dados) => secao("Dados que vão para a política nova",
+  el("p", {}, "Não são certos nem errados: a visita achou, e a política nova aproveita. Você confere antes."),
+  tabela(null, ["Dado", "O que achamos"], dados.map((d) => [
+    el("strong", {}, d.titulo), [d.visto, d.onde ? [" ", ligar(d.onde)] : null]])));
+
+const naoAvalia = (pontos) => secao("O que a ferramenta não avalia",
+  el("p", {}, "Estes pontos dependem de julgamento. Quem responde é o encarregado de dados ou o jurídico."),
+  el("ul", {}, pontos.map((p) => el("li", {}, el("strong", {}, `${p.titulo}. `), p.porque))));
 
 function conteudos(linhas) {
   if (!linhas.length) return null;
@@ -172,8 +178,8 @@ function conteudos(linhas) {
 }
 
 /** No celular, cada linha vira um bloco, com o nome da coluna na frente. */
-function tabela(titulo, colunas, linhas) {
-  return el("table", { classe: "quadro" }, titulo ? el("caption", {}, titulo) : null,
+function tabela(titulo, colunas, linhas, resumo) {
+  return el("table", { classe: "quadro" }, titulo ? el("caption", {}, titulo, resumo ? el("p", { classe: "dica" }, resumo) : null) : null,
     el("thead", {}, el("tr", {}, colunas.map((c) => el("th", { scope: "col" }, c)))),
     el("tbody", {}, linhas.map((linha) => el("tr", {}, linha.map((celula, i) => el("td", { "data-coluna": colunas[i] }, celula))))));
 }

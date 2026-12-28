@@ -425,21 +425,6 @@
      "trechos": [],
      "faltam": []
     },
-    "D3": {
-     "resultado": "decidir",
-     "visto": "Estas frases podem explicar a finalidade dos cookies. Diga se elas bastam.",
-     "trechos": [
-      {
-       "texto": "Alguns cookies contam as visitas por meio do Google Analytics.",
-       "onde": "https://www.vilaficticia.example/privacidade"
-      },
-      {
-       "texto": "Este portal usa cookies para melhorar a sua experiência de navegação.",
-       "onde": "https://www.vilaficticia.example/privacidade"
-      }
-     ],
-     "faltam": []
-    },
     "D4": {
      "resultado": "corrigir",
      "visto": "Não achamos por quanto tempo os cookies ou os dados ficam guardados.",
@@ -448,44 +433,10 @@
     },
     "D5": {
      "resultado": "analisar",
-     "visto": "Cita Google. Não cita VLibras.",
+     "visto": "A política cita Google, mas não cita VLibras.",
      "trechos": [
       {
        "texto": "Alguns cookies contam as visitas por meio do Google Analytics.",
-       "onde": "https://www.vilaficticia.example/privacidade"
-      }
-     ],
-     "faltam": []
-    },
-    "D7": {
-     "resultado": "certo",
-     "visto": "Cita 5 direitos (confirmação, acesso, correção, eliminação, revogação) e um canal para pedir.",
-     "trechos": [
-      {
-       "texto": "Direitos do titular",
-       "onde": "https://www.vilaficticia.example/privacidade"
-      },
-      {
-       "texto": "confirmação de que existe tratamento;",
-       "onde": "https://www.vilaficticia.example/privacidade"
-      },
-      {
-       "texto": "acesso aos dados;",
-       "onde": "https://www.vilaficticia.example/privacidade"
-      },
-      {
-       "texto": "correção de dados errados;",
-       "onde": "https://www.vilaficticia.example/privacidade"
-      }
-     ],
-     "faltam": []
-    },
-    "D8": {
-     "resultado": "certo",
-     "visto": "A política fala em bloquear cookies pelo navegador.",
-     "trechos": [
-      {
-       "texto": "Você pode bloquear os cookies nas configurações do seu navegador.",
        "onde": "https://www.vilaficticia.example/privacidade"
       }
      ],
@@ -502,17 +453,6 @@
       "VISITOR_INFO1_LIVE",
       "clima_cidade"
      ]
-    },
-    "E1": {
-     "resultado": "decidir",
-     "visto": "Estas frases podem indicar a base legal. Diga se ela serve para os cookies não necessários.",
-     "trechos": [
-      {
-       "texto": "O uso de cookies de medição depende do seu consentimento.",
-       "onde": "https://www.vilaficticia.example/privacidade"
-      }
-     ],
-     "faltam": []
     }
    }
   },

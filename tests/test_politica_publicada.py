@@ -7,8 +7,8 @@ import pytest
 
 from auditor.aplicacao import busca, navegador
 from auditor.aplicacao.achados import contar_achados
-from auditor.aplicacao.politica_publicada import MAXIMO_DE_TRECHOS, TAMANHO_DO_TRECHO, ler_politica, separar_frases
-from auditor.aplicacao.quesitos import listar_quesitos
+from auditor.aplicacao.politica_publicada import MAXIMO_DE_TRECHOS, TAMANHO_DO_TRECHO, juntar_respostas, ler_politica, separar_frases
+from auditor.aplicacao.quesitos import dados_da_politica, listar_quesitos
 from auditor.coletor import ColetaCancelada
 from auditor.robo import localizar_chrome
 from test_aplicacao import auditoria
@@ -60,15 +60,10 @@ def textos(resposta: dict) -> str:
     ("D1", COMUM, "certo", "<p>A prefeitura cuida dos dados de quem usa os serviços. Fale com a ouvidoria para mais detalhes.</p>", "analisar"),
     ("D2", COMUM, "certo", "<p>This cookie policy explains how we use cookies on our site. You can read it to learn about the data we "
                            "collect from you and how it is used by the city and by the companies that work with us.</p>", "corrigir"),
-    ("D3", COMUM + "<p>Os cookies de estatística servem para contar as visitas.</p>", "decidir", COMUM, "corrigir"),
     ("D4", COMUM + "<p>Cada cookie fica guardado por 90 dias.</p>", "certo", COMUM, "corrigir"),
     ("D5", COMUM + "<p>Os dados vão para o Google, que cuida da medição e dos vídeos, e para o VLibras.</p>", "certo", COMUM, "corrigir"),
-    ("D7", COMUM + "<h2>Direitos do titular</h2><p>Confirmação do uso.</p><p>Acesso aos dados.</p><p>Correção.</p><p>Eliminação.</p>"
-                   "<p>Peça na Ouvidoria.</p>", "certo", COMUM, "corrigir"),
-    ("D8", COMUM + "<p>Para bloquear os cookies, abra as configurações do navegador.</p>", "certo", COMUM, "analisar"),
     ("D9", COMUM + "<table><tr><th>Cookie</th></tr><tr><td>JSESSIONID</td></tr><tr><td>_ga</td></tr><tr><td>_ga_&lt;código&gt;</td></tr>"
                    "<tr><td>VISITOR_INFO1_LIVE</td></tr><tr><td>clima_cidade</td></tr></table>", "certo", COMUM, "analisar"),
-    ("E1", COMUM + "<p>A base legal dos cookies de estatística é o consentimento.</p>", "decidir", COMUM, "corrigir"),
 ])
 def test_cada_regra_separa_quem_cumpre_de_quem_nao_cumpre(id_, cumpre, resultado, nao_cumpre, outro):
     sim, nao = respostas(cumpre)[id_], respostas(nao_cumpre)[id_]
@@ -81,9 +76,16 @@ def test_cada_regra_separa_quem_cumpre_de_quem_nao_cumpre(id_, cumpre, resultado
 # O meio do caminho
 
 
-def test_frase_geral_nao_conta_como_finalidade_clara():
-    d3 = respostas(COMUM + "<p>Usamos cookies para melhorar a sua experiência.</p>")["D3"]
-    assert d3["resultado"] == "decidir" and "frases gerais" in d3["visto"]
+def test_idioma_de_pagina_que_nao_fala_de_cookies_nao_se_aplica():  # questão 62
+    sem = "<p>A prefeitura cuida dos dados de quem usa os serviços da cidade. Fale com a ouvidoria para mais detalhes sobre o uso.</p>"
+    d2 = lambda *paginas: com_politica(*paginas)["politica_publicada"]["respostas"]["D2"]
+    assert (d2(lida(sem))["resultado"], d2(lida(sem))["visto"]) == (
+        "nao_se_aplica", "A página está em português, mas não fala de cookies.")
+    uma_vez = d2(lida(sem + "<p>O portal usa cookies.</p>"))
+    assert uma_vez["resultado"] == "analisar" and "O portal usa cookies." in textos(uma_vez)
+    # O documento que não foi lido pode falar de cookies.
+    incompleta = d2(lida(sem), nao_lida("pdf"))
+    assert incompleta["resultado"] == "analisar" and "não conseguimos ler" in incompleta["visto"]
 
 
 def test_prazo_de_outra_coisa_nao_vale_para_os_cookies():
@@ -95,54 +97,61 @@ def test_prazo_de_outra_coisa_nao_vale_para_os_cookies():
 
 def test_citar_so_uma_parte_das_empresas_ou_dos_cookies_pede_analise():
     r = respostas(COMUM + "<p>O cookie _ga conta as visitas, com o Google.</p>")
-    assert r["D5"]["resultado"] == "analisar" and r["D5"]["visto"] == "Cita Google. Não cita VLibras."
+    assert r["D5"]["resultado"] == "analisar" and r["D5"]["visto"] == "A política cita Google, mas não cita VLibras."
     assert r["D9"]["resultado"] == "analisar" and r["D9"]["visto"].startswith("Cita 1 dos") and "clima_cidade" in r["D9"]["faltam"]
 
 
 def test_google_chrome_e_o_navegador_e_nao_quem_recebe_dados():
     r = respostas(COMUM + "<p>No Google Chrome, abra as configurações e bloqueie os cookies.</p>")
-    assert r["D5"]["resultado"] == "corrigir" and r["D8"]["resultado"] == "certo"
+    assert r["D5"]["resultado"] == "corrigir"
 
 
-def test_excluir_um_cookie_nao_e_direito_do_titular():
-    assert respostas(COMUM + "<p>Você pode excluir os cookies e corrigir a configuração.</p>")["D7"]["resultado"] == "corrigir"
+# De cinco leituras a três quesitos (decisões de 19/12/2026)
+
+INGLES = "<p>This cookie policy explains how we use cookies on our site and the data that we collect from you when you are at the site.</p>"
+SEM_COOKIES = "<p>A prefeitura cuida dos dados de quem usa os serviços da cidade. Fale com a ouvidoria para mais detalhes sobre o uso.</p>"
 
 
-def test_direitos_sem_canal_ou_sem_lista_pedem_analise():
-    sem_lista = respostas(COMUM + "<p>Esta página traz os direitos do titular.</p>")["D7"]
-    assert sem_lista["resultado"] == "analisar" and "não diz quais são" in sem_lista["visto"]
-    sem_canal = respostas(COMUM + "<p>O titular pode pedir acesso aos dados, correção, eliminação e portabilidade.</p>")["D7"]
-    assert sem_canal["resultado"] == "analisar" and "canal" in sem_canal["visto"]
+def juntas(html: str, **mais) -> dict:
+    return juntar_respostas(com_politica(lida(html), **mais)["politica_publicada"])
 
 
-def test_so_o_canal_para_pedidos_pede_analise_e_um_contato_qualquer_nao():
-    so_canal = respostas(COMUM + "<p>Pedidos sobre dados pessoais: encarregado@vilaficticia.example</p>")["D7"]
-    assert so_canal["resultado"] == "analisar" and "só um canal" in so_canal["visto"]
-    assert respostas(COMUM + "<p>Contato: imprensa@vilaficticia.example</p>")["D7"]["resultado"] == "corrigir"
+@pytest.mark.parametrize(("html", "resultado", "diz"), [
+    (COMUM, "certo", "fala de cookies e está em português"), (INGLES, "corrigir", "outro idioma"),
+    (SEM_COOKIES, "analisar", "não fala de cookies"), (SEM_COOKIES + "<p>O portal usa cookies.</p>", "analisar", "só cita cookies uma vez"),
+    ("<p>Cookies e cookies.</p>", "analisar", "pouco texto"),
+])
+def test_d1_junta_se_existe_se_fala_de_cookies_e_o_idioma(html, resultado, diz):
+    d1 = juntas(html)["D1"]
+    assert d1["resultado"] == resultado and diz in d1["visto"]
 
 
-def test_lei_de_acesso_a_informacao_nao_e_o_direito_de_acesso_aos_dados():
-    d7 = respostas(COMUM + "<h2>Direitos do titular</h2><p>Veja a Lei de Acesso à Informação.</p>")["D7"]
-    assert "acesso" not in d7["visto"]
+def test_o_que_falta_na_politica_sai_para_analisar_e_nao_para_corrigir():
+    r = juntas(COMUM)
+    assert set(r) == {"D1", "D4", "D5"} and r["D4"]["resultado"] == r["D5"]["resultado"] == "analisar"
+    assert "VLibras" in r["D5"]["visto"] and "nenhum dos 5 cookies" in r["D5"]["visto"] and "_ga" in r["D5"]["faltam"]
 
 
-def test_continuar_navegando_nao_vale_como_base_legal():
-    e1 = respostas(COMUM + "<p>Ao continuar navegando, você concorda com os cookies.</p>")["E1"]
-    assert e1["resultado"] == "analisar" and "continuar navegando" in textos(e1)
+def test_empresas_e_cookies_so_saem_certos_quando_a_politica_cita_tudo():
+    empresas = "<p>Os dados vão para o Google e para o VLibras.</p>"
+    cookies = "<p>Cookies: JSESSIONID, _ga, _ga_XYZ, VISITOR_INFO1_LIVE e clima_cidade.</p>"
+    assert juntas(COMUM + empresas + cookies)["D5"]["resultado"] == "certo"
+    assert juntas(COMUM + empresas)["D5"]["resultado"] == juntas(COMUM + cookies)["D5"]["resultado"] == "analisar"
 
 
-def test_site_sem_cookies_que_dependem_de_base_legal():
-    a = auditoria()
-    for i in a["itens"]:
-        if i["id"] in ("A1", "A2", "A3", "A4"):
-            i["conclusao"] = "conforme"
-    r = respostas(COMUM, itens=a["itens"], cookies=[])
-    assert r["E1"]["resultado"] == r["D9"]["resultado"] == "nao_se_aplica"
+def test_sem_cookies_so_as_empresas_contam_e_sem_nada_nao_se_aplica():
+    empresas = "<p>Os dados vão para o Google e para o VLibras.</p>"
+    assert juntas(COMUM + empresas, cookies=[])["D5"]["resultado"] == "certo"
+    nada = {"resultado": "nao_se_aplica", "visto": "Nada.", "trechos": [], "faltam": []}
+    assert juntar_respostas({"respostas": {"D5": nada, "D9": nada}})["D5"]["resultado"] == "nao_se_aplica"
 
 
-def test_finalidade_e_base_legal_nunca_saem_como_certas():
-    tudo = respostas(DO_EXEMPLO + COMUM + "<p>Cookies de login servem para autenticação. A base legal é o art. 7º da LGPD.</p>")
-    assert tudo["D3"]["resultado"] == tudo["E1"]["resultado"] == "decidir"
+def test_trabalho_guardado_com_as_respostas_antigas_continua_abrindo():
+    a = com_politica(lida(COMUM))
+    velha = {"resultado": "decidir", "visto": "Antiga.", "trechos": [], "faltam": []}
+    a["politica_publicada"]["respostas"] |= dict.fromkeys(("D3", "D7", "D8", "E1"), velha)
+    assert [q["id"] for q in listar_quesitos(a) if q["id"][0] in "DE"] == ["D1", "D4", "D5"]
+    assert "Antiga." not in str(contar_achados(a)["problemas"])
 
 
 # O que não é texto da política
@@ -185,7 +194,8 @@ def test_sem_texto_para_ler_fica_a_mao(paginas, diz):
     r = a["politica_publicada"]["respostas"]
     assert {x["resultado"] for x in r.values()} == {"a_mao"} and all(diz in x["visto"] for x in r.values())
     quesitos = {q["id"]: q for q in listar_quesitos(a)}
-    assert quesitos["D4"]["resultado"] == "a_mao" and not quesitos["D4"]["sugestao"]
+    assert quesitos["D4"]["resultado"] == "analisar" and quesitos["D4"]["nao_testado"] and not quesitos["D4"]["sugestao"]
+    assert quesitos["D4"]["visto"].startswith("Não deu para testar.")
     assert quesitos["D4"]["onde"] == (paginas[0]["endereco"] if paginas else "")
 
 
@@ -207,37 +217,36 @@ def test_so_os_trechos_ficam_guardados():
 
 def test_quesitos_mostram_a_resposta_como_sugestao_e_com_trecho():
     quesitos = {q["id"]: q for q in listar_quesitos(com_politica(lida(DO_EXEMPLO)))}
-    assert len(quesitos) == 31
+    assert len(quesitos) == 21
     da_politica = {i: q["resultado"] for i, q in quesitos.items() if i[0] in "DE"}
-    assert da_politica == {"D1": "certo", "D2": "certo", "D3": "decidir", "D4": "corrigir", "D5": "analisar", "D6": "certo",
-                           "D7": "certo", "D8": "certo", "D9": "analisar", "E1": "decidir"}
+    assert da_politica == {"D1": "certo", "D4": "analisar", "D5": "analisar"}
+    assert [quesitos[i]["codigo"] for i in da_politica] == ["D1 e D2", "D4", "D5 e D9"]
     assert all(quesitos[i]["sugestao"] for i in da_politica)
-    assert quesitos["D3"]["trechos"] and not quesitos["D3"]["onde"]
-    assert quesitos["D4"]["onde"] == ONDE and "Falta: JSESSIONID" in quesitos["D9"]["evidencias"]
+    assert quesitos["D1"]["trechos"] and not quesitos["D1"]["onde"]
+    assert quesitos["D4"]["onde"] == ONDE and "Falta: JSESSIONID" in quesitos["D5"]["evidencias"]
 
 
-def test_encarregado_fora_da_politica_pede_analise():
-    lgpd = "https://www.vilaficticia.example/lgpd"
-    a = com_politica(lida(COMUM), lida("<p>Encarregado: Fulana</p>", lgpd, "LGPD"))
-    a["do_site"]["valores"]["encarregado.nome"]["onde"] = lgpd
-    d6 = {q["id"]: q for q in listar_quesitos(a)}["D6"]
-    assert d6["resultado"] == "analisar" and "e não na política" in d6["visto"] and d6["onde"] == lgpd
-    so_lgpd = com_politica(lida("<p>Encarregado: Fulana</p>", lgpd, "LGPD"))
-    so_lgpd["do_site"]["valores"]["encarregado.nome"]["onde"] = lgpd
-    assert {q["id"]: q for q in listar_quesitos(so_lgpd)}["D6"]["resultado"] == "certo"  # é tudo o que o site tem
+def test_encarregado_e_canal_sao_dados_e_nao_quesitos():
+    a = com_politica(lida(DO_EXEMPLO))
+    dados = {d["titulo"]: d for d in dados_da_politica(a)}
+    assert "Pessoa Encarregada" in dados["Encarregado de dados"]["visto"] and dados["Encarregado de dados"]["onde"] == ONDE
+    assert dados["Canal para pedidos"]["visto"] == "Ouvidoria."
+    a["do_site"] = {"valores": {}, "canais": []}
+    sem = {d["titulo"]: d for d in dados_da_politica(a)}
+    assert "art. 41" in sem["Encarregado de dados"]["visto"] and not sem["Encarregado de dados"]["onde"]
 
 
 def test_o_que_falta_na_politica_vira_um_ponto_so():
     da_politica = lambda a: [p for p in contar_achados(a)["problemas"] if p["id"] == "politica"]
     (ponto,) = da_politica(com_politica(lida(COMUM)))
-    assert ponto["grau"] == "analisar" and "por quanto tempo" in ponto["acontece"] and "base legal" in ponto["acontece"]
-    assert {d["item"] for d in ponto["detalhes"]} == {"D3", "D4", "D5", "D7", "E1"}
+    assert ponto["grau"] == "analisar" and "por quanto tempo" in ponto["acontece"] and "Não cita" in ponto["acontece"]
+    assert [d["item"][:2] for d in ponto["detalhes"]] == ["D4", "D5"]
     (sem_politica,) = da_politica(com_politica())
     assert sem_politica["titulo"] == "Não achamos a política do site"
     antiga = auditoria()
     antiga.pop("politica_publicada")
     assert da_politica(antiga) == [] and da_politica(com_politica(nao_lida("pdf"))) == []
-    assert {q["resultado"] for q in listar_quesitos(antiga) if q["id"] in ("D3", "E1")} == {"a_mao"}
+    assert {q["resultado"] for q in listar_quesitos(antiga) if q["id"][0] == "D"} == {"analisar"}
 
 
 def test_o_exemplo_da_ferramenta_vem_desta_leitura():

@@ -672,14 +672,20 @@ def test_toda_parte_sabe_dizer_o_risco():
 def test_lista_de_quesitos_traz_todos_e_bate_com_a_auditoria():
     a = auditoria()
     quesitos = {q["id"]: q for q in visao(Trabalho.de(a))["quesitos"]}
-    assert len(quesitos) == 31
-    nomes = {"nao_conforme": "corrigir", "atencao": "analisar", "conforme": "certo", "descritivo": "informacao", "nao_verificado": "sem_resposta"}
-    for i in a["itens"]:
+    assert len(quesitos) == 21 and {q["resultado"] for q in quesitos.values()} <= {"certo", "corrigir", "analisar", "nao_se_aplica"}
+    nomes = {"nao_conforme": "corrigir", "atencao": "analisar", "conforme": "certo", "nao_verificado": "analisar"}
+    descritivos = {i["id"] for i in a["itens"] if i["conclusao"] == "descritivo"}
+    assert descritivos == {"A5", "A7", "B0"} and not descritivos & set(quesitos)  # viram dados e resumo, sem resultado
+    for i in (x for x in a["itens"] if x["id"] not in descritivos):
         esperado = "nao_se_aplica" if i["id"] == "B3" else nomes[i["conclusao"]]  # o aviso do exemplo não tem rejeitar
         assert quesitos[i["id"]]["resultado"] == esperado and quesitos[i["id"]]["visto"]
-    assert quesitos["D6"]["resultado"] == "certo" and "Pessoa Encarregada" in quesitos["D6"]["visto"]
+    v = visao(Trabalho.de(a))
+    dados = {d["titulo"]: d["visto"] for d in v["dados_da_politica"]}
+    assert "400 dias" in dados["Validade de cada cookie"] and "6 endereços" in dados["Empresas que o site chama"]
+    assert "Pessoa Encarregada" in dados["Encarregado de dados"] and v["resumo_do_aviso"] == "Tipo de escolha: só aceitar."
+    assert len(v["nao_avalia"]) == 5
     antiga = {q["id"]: q for q in visao(Trabalho.de({k: v for k, v in a.items() if k != "do_site"}))["quesitos"]}
-    assert len(antiga) == 31 and antiga["D6"]["resultado"] == "a_mao"
+    assert len(antiga) == 21 and antiga["D4"]["resultado"] == "analisar" and antiga["D4"]["nao_testado"]
 
 
 @pytest.mark.parametrize(("guarda", "so_a_visita", "grau"), [
@@ -691,6 +697,15 @@ def test_lista_de_quesitos_traz_todos_e_bate_com_a_auditoria():
 ])
 def test_estimativa_de_dado_pessoal(guarda, so_a_visita, grau):
     assert avaliar(guarda, so_a_visita) == grau
+
+
+def test_codigo_de_publicidade_e_provavel_mesmo_durando_so_a_visita():  # questão 58
+    assert avaliar("Um código, sem significado visível.", True, publicidade=True) == "provavel"
+    assert avaliar("Só um sim ou não.", True, publicidade=True) == "pouco"  # só muda o que é código
+    t = exemplo()
+    linha = lambda: next(c for c in visao(Trabalho.de(t))["conteudos"] if c["nome"] == "VISITOR_INFO1_LIVE")
+    next(c for c in t["auditoria"]["cookies"] if c["nome"] == "VISITOR_INFO1_LIVE")["sessao"] = True
+    assert linha()["grau"] == "provavel"
 
 
 def test_resposta_da_pessoa_muda_a_estimativa():

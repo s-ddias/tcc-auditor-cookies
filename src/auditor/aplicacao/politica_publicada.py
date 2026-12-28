@@ -1,8 +1,9 @@
-"""Lê a política que o site já publica e sugere respostas para os quesitos D e E1, por regras fixas.
+"""Lê a política que o site já publica e sugere respostas para os quesitos D, por regras fixas.
 
-Toda resposta é sugestão e vem com o trecho que a sustenta. Se a política cumpre a
-finalidade (D3) ou a base legal (E1), quem diz é uma pessoa: aqui só se acha o trecho
-ou a falta dele. Nenhum texto sai do computador, e só os trechos ficam guardados.
+Só entra o que dá para verificar de forma objetiva (decisão da Sabrina, 19/12/2026): se ela existe, fala
+de cookies e está em português (D1 e D2), se diz o prazo (D4) e se cita as empresas e os cookies vistos na
+visita (D5 e D9). Dizer se o texto está bom depende de uma pessoa. Toda resposta vem com o trecho que a
+sustenta. Nenhum texto sai do computador, e só os trechos ficam guardados.
 """
 
 import re
@@ -11,12 +12,11 @@ from dataclasses import dataclass, replace
 
 from bs4 import BeautifulSoup
 
-from ..regras import Conclusao
 from ..servicos import vistos
-from .busca import EMAIL, MARCA_DE_FORA, TELEFONE, separar_linhas, simples
+from .busca import MARCA_DE_FORA, separar_linhas, simples
 
-CERTO, CORRIGIR, ANALISAR, DECIDIR, A_MAO, NAO_SE_APLICA = "certo", "corrigir", "analisar", "decidir", "a_mao", "nao_se_aplica"
-QUESITOS = ("D1", "D2", "D3", "D4", "D5", "D7", "D8", "D9", "E1")  # o D6 vem da busca do encarregado
+CERTO, CORRIGIR, ANALISAR, A_MAO, NAO_SE_APLICA = "certo", "corrigir", "analisar", "a_mao", "nao_se_aplica"
+QUESITOS = ("D1", "D2", "D4", "D5", "D9")  # na tela, o D2 entra no D1, e o D9, no D5: ver juntar_respostas
 LIDA, PDF, NAO_ABRIU = "lida", "pdf", "nao_abriu"
 MAXIMO_DE_TRECHOS, TAMANHO_DO_TRECHO = 4, 320
 DEPOIS_DE_COOKIE = 2  # frases seguintes que ainda contam como sendo sobre cookies
@@ -31,36 +31,10 @@ PALAVRA_SEM_FIM = re.compile(r"(?<!\S)(?!https?://)\S{60,}")
 PALAVRAS_COLADAS = re.compile(r"[a-zà-ÿ][A-ZÀ-Ý]")  # "informaçãoDiário OficialOuvidoria": é menu
 PORTUGUES = set("de a o que e do da em um para com nao uma os no se na por mais as dos como mas ao das seu sua ou quando".split())
 INGLES = set("the of and to in is you that it for on are with as they be at this have from or by we your".split())
-ESPECIFICA = re.compile(
-    r"autentic|login|sessao|seguranca|estatistic|audiencia|desempenho|analytics|publicidade|anuncio|marketing|preferencia|idioma|"
-    r"formulario|carrinho|acessibilidade|visitantes")
-PARA_QUE = re.compile(r"\bpara\b|permit|\busa(?:d|m)|utiliz|\bserve|finalidade|coleta|ajuda|lembra")
-VAGA = re.compile(r"melhor\w* (?:a |sua |uma |de )*(?:experiencia|navegacao|uso)|experiencia de (?:uso|navegacao)|personaliz")
 PRAZO = re.compile(r"\b\d+\s*(?:\([a-z ]+\)\s*)?(?:dias?|mes(?:es)?|anos?|horas?|minutos?|semanas?)\b")
 IDADE = re.compile(r"\bidade\b|menor(?:es)? de|crianca|adolescente")
 GUARDAR = re.compile(r"\b(?:armazen|guard|mantid|conserv|ret(?:id|enc)|elimin|exclu)")
 PARTILHA = re.compile(r"compartilh|terceiros?\b|parceir")
-DIREITOS = {nome: re.compile(padrao) for nome, padrao in (
-    ("confirmação", r"confirmacao"), ("acesso", r"\bacess(?:o|ar)\b (?:a |aos? |as? |os )?(?:seus |suas |proprios )?(?:dados|informacoes pessoais)"), ("correção", r"corre[cr]|corrig|retific"),
-    ("eliminação", r"elimina|exclu(?:ir|sao|id)|apagar"), ("portabilidade", r"portabilidade"), ("revogação", r"revog"),
-    ("oposição", r"oposicao|opor-se|se opor"), ("anonimização", r"anonimiz"),
-    ("informação sobre compartilhamento", r"informac\w+ (?:sobre|das) (?:o )?(?:compartilhamento|entidades|com quem)"),
-)}
-TITULAR = re.compile(
-    r"direitos? d[oae]s? (?:titular|usuari|cidada)|(?:usuario|cidadao) (?:tem|possui) (?:o )?direito|"
-    r"titular\w* (?:de dados )?(?:tem|possui|pode)|art(?:igo|\.)? ?18\b")
-CANAL = re.compile(r"ouvidoria|e-?sic\b|fala ?\.?br|formulario")
-PARA_PEDIR = re.compile(r"direito|titular|solicit|pedido|\bpedir\b|\bpeca\b|requeri|requisic|encarregad|\blgpd\b")
-EMAIL_DE_DADOS = re.compile(r"(?<![\w.-])(?:encarregad|lgpd|dpo|privacidade|protecao|dadospessoais)[\w.-]*@")
-# O que a pessoa faz. "É apagado quando você fecha o navegador" não ensina nada.
-MEXER = (r"(?:bloque(?:ar|i)\w*|desativ\w+|desabilit\w+|desligar|excluir|exclusao|apagar|apague|recus\w+|rejeit\w+|remov\w+|"
-         r"gerenci\w+|configur\w+|ajust\w+)")
-NAVEGADOR = r"(?:navegador|browser|google chrome|firefox|microsoft edge|safari)"
-BLOQUEAR = re.compile(rf"{MEXER}.{{0,90}}{NAVEGADOR}|{NAVEGADOR}.{{0,120}}{MEXER}")
-BASE = re.compile(
-    r"bases? lega(?:l|is)|hipoteses? lega(?:l|is)|fundamento legal|\bart(?:igo|s?\.)? ?(?:7|11|23)\b|legitimo interesse|consentimento|"
-    r"politicas? publicas?")
-TACITO = re.compile(r"(?:ao|se) (?:voce )?(?:continuar|prosseguir|navegar|utilizar|usar|acessar).{0,120}(?:concord|aceit|consent|autoriz)")
 NOME_COMUM = {"governo", "ministerio", "meta", "hand"}  # começo de nome de empresa que também é palavra qualquer
 NAVEGADORES = re.compile(r"google chrome|microsoft edge|https?://\S+")
 
@@ -100,7 +74,7 @@ def ler_politica(paginas: list[dict], dados: dict) -> dict:
     paginas = conferidas
     respostas = _responder(frases, dados) if frases else _sem_texto(paginas)
     if frases and any(p["situacao"] != LIDA or PDF_DENTRO.search(p["html"]) for p in paginas):
-        respostas = {id_: _com_ressalva(r) for id_, r in respostas.items()}
+        respostas = {id_: _com_ressalva(id_, r) for id_, r in respostas.items()}
     return {
         "paginas": [{c: p[c] for c in ("endereco", "titulo", "situacao")} for p in paginas],
         "respostas": {id_: {"resultado": r.resultado, "visto": r.visto, "trechos": _cortar(r.trechos), "faltam": list(r.faltam)}
@@ -113,9 +87,10 @@ def _sem_texto(paginas: list[dict]) -> dict[str, Resposta]:
     return {id_: Resposta(A_MAO, visto) for id_ in QUESITOS}
 
 
-def _com_ressalva(r: Resposta) -> Resposta:
-    """Dizer que algo falta exige ter lido tudo."""
-    return replace(r, resultado=ANALISAR, visto=r.visto + FALTOU_LER) if r.resultado == CORRIGIR else r
+def _com_ressalva(id_: str, r: Resposta) -> Resposta:
+    """Dizer que algo falta exige ter lido tudo. No D2, "Não se aplica" também diz: falta falar de cookies."""
+    falta = r.resultado == CORRIGIR or id_ == "D2" and r.resultado == NAO_SE_APLICA
+    return replace(r, resultado=ANALISAR, visto=r.visto + FALTOU_LER) if falta else r
 
 
 def _cortar(trechos: Iterable[Frase]) -> list[dict]:
@@ -177,45 +152,30 @@ def _juntar_celulas(pagina: BeautifulSoup) -> set[str]:
 
 
 def _responder(frases: list[Frase], dados: dict) -> dict[str, Resposta]:
-    de_cookies = [f for f in frases if f.de_cookies]
     citam = [f for f in frases if "cookie" in f.simples]
     fala = sum(len(re.findall(r"\bcookies?\b", f.simples)) for f in citam) >= 2
     return {
         "D1": Resposta(CERTO, "Sim, e ela fala de cookies.", tuple(sorted(citam, key=_e_titulo)[:2])) if fala
         else Resposta(ANALISAR, SEM_COOKIES, tuple(citam)),
-        "D2": _idioma(frases, fala),
-        "D3": _finalidade(de_cookies if fala else []),
+        "D2": _idioma(frases, citam, fala),
         "D4": _prazo(frases, fala),
         "D5": _com_quem(frases, dados),
-        "D7": _direitos(frases),
-        "D8": _bloquear(frases),
         "D9": _cookies_citados(frases, dados),
-        "E1": _base_legal(de_cookies if fala else [], dados),
     }
 
 
-def _idioma(frases: list[Frase], fala: bool) -> Resposta:
+def _idioma(frases: list[Frase], citam: list[Frase], fala: bool) -> Resposta:
     palavras = " ".join(f.simples for f in frases).split()
     portugues, ingles = (sum(p in comuns for p in palavras) for comuns in (PORTUGUES, INGLES))
     if max(portugues, ingles) < 10:
         return Resposta(A_MAO, "A página tem pouco texto para dizer o idioma. Abra e olhe.")
     if ingles > portugues:
         return Resposta(CORRIGIR, "O texto parece estar em outro idioma.", tuple(frases[:2]))
+    if not citam:  # questão 62, decidida em 19/12/2026: sem política de cookies, não há idioma para avaliar (ver D1)
+        return Resposta(NAO_SE_APLICA, "A página está em português, mas não fala de cookies.")
     if not fala:
-        return Resposta(ANALISAR, "A página está em português, mas não fala de cookies.")
+        return Resposta(ANALISAR, "A página está em português, mas só cita cookies uma vez. Veja se isso basta como política.", tuple(citam))
     return Resposta(CERTO, "A política está em português.")
-
-
-def _finalidade(de_cookies: list[Frase]) -> Resposta:
-    claras = [f for f in de_cookies if ESPECIFICA.search(f.simples)]
-    vagas = [f for f in de_cookies if VAGA.search(f.simples)]
-    if claras:
-        claras.sort(key=lambda f: _e_titulo(f) + ("cookie" not in f.simples) + (not PARA_QUE.search(f.simples)))
-        gerais = [f for f in vagas if f not in claras]  # quem decide precisa ver também o que é só genérico
-        return Resposta(DECIDIR, "Estas frases podem explicar a finalidade dos cookies. Diga se elas bastam.", tuple(claras[:3] + gerais))
-    if vagas:
-        return Resposta(DECIDIR, "Só achamos frases gerais, como “melhorar a experiência”. Diga se elas bastam.", tuple(vagas))
-    return Resposta(CORRIGIR, "Não achamos para que os cookies são usados.")
 
 
 def _e_titulo(frase: Frase) -> bool:
@@ -235,15 +195,14 @@ def _com_quem(frases: list[Frase], dados: dict) -> Resposta:
     partilha = [f for f in frases if PARTILHA.search(f.simples)]
     empresas = _empresas_vistas(dados)
     if not empresas:
-        return Resposta(ANALISAR, "Não vimos empresa conhecida recebendo dados nesta visita. Veja o que a política diz de compartilhamento.",
-                        tuple(partilha))
+        return Resposta(NAO_SE_APLICA, "Não vimos empresa conhecida recebendo dados nesta visita.")
     onde = {empresa: next((f for f in frases if _cita(f, nomes)), None) for empresa, nomes in empresas.items()}
     citadas, faltam = [e for e, f in onde.items() if f], [e for e, f in onde.items() if not f]
     trechos = tuple(f for f in onde.values() if f)
     if not faltam:
         return Resposta(CERTO, f"A política cita quem vimos receber dados: {', '.join(citadas)}.", trechos)
     if citadas:
-        return Resposta(ANALISAR, f"Cita {', '.join(citadas)}. Não cita {', '.join(faltam)}.", trechos)
+        return Resposta(ANALISAR, f"A política cita {', '.join(citadas)}, mas não cita {', '.join(faltam)}.", trechos)
     return Resposta(CORRIGIR, f"Não cita quem vimos receber dados: {', '.join(faltam)}.", tuple(partilha))
 
 
@@ -267,35 +226,6 @@ def _cita(frase: Frase, nomes: set[str]) -> bool:
     return any(re.search(rf"(?<![\w/-]){re.escape(n)}(?![\w/-])", texto) for n in nomes)
 
 
-def _direitos(frases: list[Frase]) -> Resposta:
-    frases = [f for f in frases if "cookie" not in f.simples]  # excluir um cookie não é o direito de eliminar dados
-    inicio = next((i for i, f in enumerate(frases) if TITULAR.search(f.simples)), None)
-    titular = None if inicio is None else frases[inicio]
-    # A lista vem depois do título. Antes dele, "acesso à informação" costuma ser o menu.
-    onde = {nome: next((f for f in frases[inicio or 0:] if padrao.search(f.simples)), None) for nome, padrao in DIREITOS.items()}
-    achados = [nome for nome, f in onde.items() if f]
-    # Um contato qualquer não basta: precisa falar de pedido, direito ou encarregado, ou ser um e-mail só para isso.
-    canal = next((f for f in frases if EMAIL_DE_DADOS.search(f.simples) or PARA_PEDIR.search(f.simples)
-                  and (EMAIL.search(f.texto) or TELEFONE.search(f.texto) or CANAL.search(f.simples))), None)
-    trechos = tuple(f for f in (titular, *onde.values()) if f)
-    if canal and (len(achados) >= 4 and titular or len(achados) >= 6):
-        return Resposta(CERTO, f"Cita {len(achados)} direitos ({', '.join(achados)}) e um canal para pedir.", trechos)
-    if titular or len(achados) >= 2:
-        falta = "" if canal else " Não achamos um canal para pedir."
-        lista = f"a lista parece incompleta: {', '.join(achados)}" if achados else "não diz quais são"
-        return Resposta(ANALISAR, f"Fala de direitos, mas {lista}.{falta}", trechos)
-    if canal:
-        return Resposta(ANALISAR, "Não achamos a lista de direitos, só um canal para fazer pedidos.", (canal,))
-    return Resposta(CORRIGIR, "Não achamos os direitos da pessoa.")
-
-
-def _bloquear(frases: list[Frase]) -> Resposta:
-    ensinam = [f for f in frases if f.de_cookies and BLOQUEAR.search(f.simples)]
-    if ensinam:
-        return Resposta(CERTO, "A política fala em bloquear cookies pelo navegador.", tuple(ensinam))
-    return Resposta(ANALISAR, "Não achamos como bloquear cookies pelo navegador. É um complemento: não substitui o aviso.")
-
-
 def _cookies_citados(frases: list[Frase], dados: dict) -> Resposta:
     nomes = list(dict.fromkeys(c["nome"] for c in dados["cookies"] if c["situacao"] == "gravado"))
     if not nomes:
@@ -317,17 +247,43 @@ def _cita_cookie(frase: Frase, nome: str) -> bool:
     return bool(re.search(rf"(?<!\w){re.escape(nome)}(?!\w)", frase.texto))
 
 
-def _base_legal(de_cookies: list[Frase], dados: dict) -> Resposta:
-    conclusoes = {i["id"]: i["conclusao"] for i in dados["itens"]}
-    if all(conclusoes.get(a) == Conclusao.CONFORME for a in ("A1", "A2", "A3", "A4")):
-        return Resposta(NAO_SE_APLICA, "Não vimos cookies não necessários nesta visita.")
-    com_base = [f for f in de_cookies if BASE.search(f.simples)]
-    tacitas = [f for f in de_cookies if TACITO.search(f.simples)]
-    if com_base:
-        aviso = " O texto também trata o uso do site como um “sim”." if tacitas else ""
-        return Resposta(DECIDIR, f"Estas frases podem indicar a base legal. Diga se ela serve para os cookies não necessários.{aviso}",
-                        tuple([*com_base[:3], *tacitas]))
-    if tacitas:
-        return Resposta(ANALISAR, "Não achamos a base legal escrita. O texto só trata o uso do site como um “sim”.", tuple(tacitas))
-    return Resposta(CORRIGIR, "Não achamos a base legal dos cookies não necessários.")
+# De cinco leituras a três quesitos
 
+
+def juntar_respostas(publicada: dict) -> dict[str, dict]:
+    """O que vai para a tela. Na leitura, "corrigir" quer dizer que não achamos. Como um texto pode dizer o mesmo
+    de outro jeito, o que falta sai "Analisar" (19/12/2026). Na pesquisa, conferida por uma pessoa, continua sendo falha."""
+    lidas = publicada.get("respostas") or {}
+    juntas = {"D1": _existe_e_fala(lidas.get("D1"), lidas.get("D2")), "D4": lidas.get("D4"),
+              "D5": _cita_quem_e_o_que(lidas.get("D5"), lidas.get("D9"))}
+    return {id_: r | {"resultado": ANALISAR} if id_ != "D1" and r["resultado"] == CORRIGIR else r for id_, r in juntas.items() if r}
+
+
+def _trechos(*partes: dict) -> list[dict]:
+    return list({t["texto"]: t for r in partes for t in r["trechos"]}.values())[:MAXIMO_DE_TRECHOS]
+
+
+def _existe_e_fala(fala: dict | None, idioma: dict | None) -> dict | None:
+    if not fala or not idioma or fala["resultado"] == A_MAO:
+        return fala
+    if idioma["resultado"] == A_MAO:
+        return fala | {"resultado": ANALISAR, "visto": f"{fala['visto']} {idioma['visto']}"}
+    if fala["resultado"] == idioma["resultado"] == CERTO:
+        return fala | {"visto": "Sim: ela existe, fala de cookies e está em português."}
+    # Em português, mas sem falar de cookies: o que falta é a política de cookies.
+    resultado = ANALISAR if idioma["resultado"] in (NAO_SE_APLICA, CERTO) else idioma["resultado"]
+    return idioma | {"resultado": resultado, "trechos": _trechos(fala, idioma)}
+
+
+def _cita_quem_e_o_que(empresas: dict | None, cookies: dict | None) -> dict | None:
+    partes = [r for r in (empresas, cookies) if r and r["resultado"] != NAO_SE_APLICA]
+    if not partes:
+        return {"resultado": NAO_SE_APLICA, "visto": "Não vimos cookies nem empresas conhecidas nesta visita.", "trechos": [],
+                "faltam": []} if empresas or cookies else None
+    resultados = {r["resultado"] for r in partes}
+    return {
+        "resultado": resultados.pop() if len(resultados) == 1 else ANALISAR,
+        "visto": " ".join(dict.fromkeys(r["visto"] for r in partes)),
+        "trechos": _trechos(*partes),
+        "faltam": [f for r in partes for f in r["faltam"]],
+    }

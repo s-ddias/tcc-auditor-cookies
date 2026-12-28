@@ -10,6 +10,7 @@ from ..fornecedores import buscar_dominio
 from ..regras import Conclusao
 from .ajustes import itens_da_auditoria
 from .cliques import itens_do_robo
+from .politica_publicada import juntar_respostas
 from .recursos import pertence
 
 CORRIGIR, ANALISAR = "corrigir", "analisar"
@@ -114,14 +115,11 @@ TEXTOS |= {  # o que o robô viu ao clicar
         "Clicamos em rejeitar e abrimos a página de novo. O programa {de} ainda carregou, mas não vimos envio de dados.",
         "Só baixar o programa já mostra o endereço IP da pessoa à empresa.", SEGURAR),
 }
-# O que falta na política: como dizer e de onde vem a exigência
+# O que a política precisa dizer, com o código do checklist, e de onde vem a exigência
 NA_POLITICA = {
-    "D2": ("o texto em português", ("Guia ANPD, p. 33: evitar política só em outro idioma",)),
-    "D3": ("para que servem os cookies", ("LGPD, art. 9º, I", "Guia ANPD, p. 19 e 28")),
-    "D4": ("por quanto tempo os dados ficam guardados", ("LGPD, art. 9º, II", "Guia ANPD, p. 19 e 28")),
-    "D5": ("com quem os dados são compartilhados", ("LGPD, art. 9º, V", "Guia ANPD, p. 28")),
-    "D7": ("os direitos da pessoa e como pedir", ("LGPD, art. 18", "Guia ANPD, p. 16 e 31")),
-    "E1": ("a base legal dos cookies que não são necessários", ("LGPD, art. 23, I", "Guia ANPD, p. 20-21 e 24-27")),
+    "D1": ("D1 e D2. Política que fale de cookies, em português", ("Guia ANPD, p. 15 e 29", "Guia ANPD, p. 33: evitar política só em outro idioma")),
+    "D4": ("D4. Prazo", ("LGPD, art. 9º, II", "Guia ANPD, p. 19 e 28")),
+    "D5": ("D5 e D9. Empresas e cookies vistos na visita", ("LGPD, art. 9º, V", "Guia ANPD, p. 15, 19 e 28")),
 }
 PRECISA_INFORMAR = "Quem visita o site tem direito de saber, com facilidade, o que é feito com os dados."
 SO_NECESSARIOS = "O aviso atual pode confundir: ele fala de escolha, mas não encontramos cookies que dependam dela."
@@ -181,15 +179,17 @@ def _da_politica(publicada: dict | None) -> dict | None:
             "titulo": "Não achamos a política do site",
             "acontece": "Na página inicial, não vimos um link para uma política de privacidade ou de cookies.",
             "sera_feito": "Vamos montar o texto de uma política. Abra o site e confira se já existe outra."}
-    faltam = {id_: r for id_, r in publicada["respostas"].items() if id_ in NA_POLITICA and r["resultado"] == CORRIGIR}
+    faltam = {id_: r for id_, r in juntar_respostas(publicada).items() if r["resultado"] in (CORRIGIR, ANALISAR)}
     if not faltam:
         return None
     lidas = [p["endereco"] for p in publicada["paginas"]]
     return problema | {
+        "grau": CORRIGIR if any(r["resultado"] == CORRIGIR for r in faltam.values()) else ANALISAR,
         "titulo": "A política publicada parece incompleta",
-        "acontece": f"Lemos o que o site publica sobre privacidade e não achamos {juntar([NA_POLITICA[id_][0] for id_ in faltam])}.",
-        "sera_feito": f"A política nova, que você monta aqui, já tem lugar para {'tudo isso' if len(faltam) > 1 else 'isso'}.",
-        "detalhes": [{"item": id_, "justificativa": r["visto"], "evidencias": lidas, "fontes": NA_POLITICA[id_][1]}
+        "acontece": f"Lemos o que o site publica sobre privacidade. {' '.join(r['visto'] for r in faltam.values())}",
+        "sera_feito": "A política nova, que você monta aqui, já traz os cookies, as empresas e os prazos.",
+        "detalhes": [{"item": NA_POLITICA[id_][0], "justificativa": r["visto"],
+                      "evidencias": [*lidas, *(f"Falta: {nome}" for nome in r["faltam"])], "fontes": NA_POLITICA[id_][1]}
                      for id_, r in faltam.items()]}
 
 

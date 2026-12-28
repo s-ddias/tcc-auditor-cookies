@@ -26,7 +26,7 @@ ITENS = {
     "B8": ("Acesso ao site sem aceitar tudo", (), (
         "Guia ANPD, p. 18-19: consentimento livre", "Guia ANPD, p. 34: evitar condicionar o consentimento ao aceite de tudo")),
     "B9": ("Mudar a escolha depois", (), ("Guia ANPD, p. 20 e 33: revogação simples e gratuita",)),
-    "B10": ("Lista de opções longa demais", (), ("Guia ANPD, p. 34: evitar lista que cansa quem usa",)),
+    "B10": ("Lista de opções longa demais", ("BO3",), ("Guia ANPD, p. 34: evitar lista que cansa quem usa",)),
     "C1": ("Cookies depois de rejeitar", ("BO6",), ("Guia ANPD, p. 18-19: consentimento livre",)),
     "C2": ("Rastreadores depois de rejeitar", ("B2",), ("Guia ANPD, p. 18-19: consentimento livre",)),
 }

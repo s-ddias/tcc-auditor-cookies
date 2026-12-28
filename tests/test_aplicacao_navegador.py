@@ -316,9 +316,10 @@ def test_lista_de_quesitos_e_dados_dos_cookies_aparecem(janela):
     j = janela()
     abrir_exemplo(j)
     texto = j.pg.inner_text("#conteudo")
-    # Desde a questão 60, o exemplo (aviso só com "Aceitar") não tem quesito à mão: o B9 vem como "Analisar".
     assert "Lista de quesitos" in texto and "Não se aplica" in texto and "É dado pessoal?" in texto
-    assert j.pg.locator(".quadro .codigo").filter(has_text=re.compile(r"^\s*[A-E]\d+$")).count() == 31
+    assert "Dados que vão para a política nova" in texto and "O que a ferramenta não avalia" in texto
+    assert "Tipo de escolha: só aceitar." in texto and not re.search("Decida você|Olhar à mão|Não verificado|Informação$", texto, re.M)
+    assert j.pg.locator(".quadro .codigo").filter(has_text=re.compile(r"^\s*[A-E]\d+( e [A-E]\d+)?$")).count() == 21
 
 
 def test_o_que_o_robo_viu_aparece_com_foto_e_como_sugestao(janela, monkeypatch, navegador):
@@ -820,13 +821,13 @@ def test_o_que_a_politica_do_site_diz_aparece_com_trecho_e_link(janela, largura)
     abrir_exemplo(j)
     assert j.pg.locator(".problema:has-text('A política publicada parece incompleta')").count() == 1
     linha = lambda id_: j.pg.locator(".quadro tr").filter(has=j.pg.locator(".codigo", has_text=re.compile(rf"^\s*{id_}\s*$")))
-    d3 = linha("D3")
-    assert "Decida você" in d3.inner_text() and d3.locator("details.recolhido[open] blockquote.trecho").count() >= 1
-    link = d3.locator("blockquote.trecho a").first.get_attribute("href")
+    d1 = linha("D1 e D2")
+    assert "Certo" in d1.inner_text() and d1.locator("blockquote.trecho").count() >= 1
+    link = d1.locator("blockquote.trecho a").first.get_attribute("href")
     assert link.startswith("https://www.vilaficticia.example/privacidade#:~:text=")
     d4 = linha("D4")
-    assert "Corrigir" in d4.inner_text() and "Sugestão: confira" in d4.inner_text() and d4.locator("details[open]").count() == 0
+    assert "Analisar" in d4.inner_text() and "Sugestão: confira" in d4.inner_text() and d4.locator("details[open]").count() == 0
     assert d4.locator("a[href='https://www.vilaficticia.example/privacidade']").count() == 1
-    assert "Decida você" in j.pg.inner_text("#conteudo") and "leitura da política" in j.pg.inner_text("#conteudo")
+    assert "leitura da política" in j.pg.inner_text("#conteudo")
     assert j.pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert j.fora == [] and j.falhas == []

@@ -374,7 +374,8 @@ def _base_legal(dados: dict) -> Pendencia:
         "Base legal é o motivo, previsto em lei, que permite usar os dados. Marcamos uma sugestão pela finalidade: legítimo "
         "interesse para o que o site precisa para funcionar e consentimento para o que depende de permissão. A decisão é do "
         "encarregado ou do jurídico. Se um cookie necessário fizer parte de uma atividade típica do poder público, como "
-        "cobrar imposto, confira se outra base cabe melhor.",
+        "cobrar imposto, confira se outra base cabe melhor. Se isso valer só para alguns cookies, escolha “Outra resposta” "
+        "e escreva a base de cada grupo.",
         "LGPD, arts. 7º e 23, I; Guia de Cookies da ANPD, p. 17-27", "Encarregado ou jurídico",
         tuple(Campo(f"base_legal.{c}", NOMES[c], "opcoes", OPCIONAIS[c][1] if c in OPCIONAIS else TEXTO_NECESSARIOS,
                     BASES_SUGERIDAS[c], BASES_LEGAIS, outro=True)

@@ -131,6 +131,9 @@ def _caminho(endereco: str) -> str:
     return "/" + endereco.partition("/")[2]
 
 
+DO_VLIBRAS, DO_SITE = "vlibras", "site"  # quem pediu um arquivo ao jsDelivr
+
+
 def usos(urls_e_tipos: Iterable[tuple[str, str]]) -> dict[str, dict[str, list[str]]]:
     """Para que o site usou cada endereço. Guarda só o nome do serviço e o tipo do arquivo, sem códigos de conta."""
     achados: dict[str, dict[str, set]] = {}
@@ -140,6 +143,9 @@ def usos(urls_e_tipos: Iterable[tuple[str, str]]) -> dict[str, dict[str, list[st
             continue
         uso = achados.setdefault(partes.hostname, {"servicos": set(), "tipos": set()})
         uso["tipos"].add(tipo)
+        if pertence(partes.hostname, "jsdelivr.net"):
+            # O VLibras busca os próprios arquivos no jsDelivr: a TI só pôs no site os outros.
+            uso.setdefault("origens", set()).add(DO_VLIBRAS if "vlibras" in partes.path.lower() else DO_SITE)
         if achado := reconhecer(partes):
             uso["servicos"].add(f"{achado[0]['nome']}|{achado[1]}")
     return {host: {k: sorted(v) for k, v in uso.items()} for host, uso in sorted(achados.items())}

@@ -142,6 +142,8 @@ select { width: 100%; max-width: 34rem; min-height: 46px; padding: .5rem .75rem;
 .item { padding: .75rem 1rem; border: 1px solid var(--linha); border-radius: var(--raio); } .item.falta { border-color: #d99a00; background: var(--ambar-claro); }
 .item-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; } .item h3 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; } .item-topo .ligacao { flex: none; }
 .item dl { margin: .2rem 0 0; } .item dt { display: inline; color: var(--suave); } .item dt::after { content: ": "; } .item dd { display: inline; margin: 0; } .item .dica { margin: .2rem 0 0; font-size: .9rem; }
+.como-resolver { margin-top: 1.25rem; } .como-resolver h3 { margin: 0 0 .5rem; font-size: 1.05rem; }
+.aviso-do-item { margin: .6rem 0 0; padding: .6rem .75rem; border-left: 4px solid #d99a00; background: var(--ambar-claro); font-size: .95rem; }
 .item-campos { margin-top: .75rem; padding-top: .1rem; border-top: 1px solid var(--linha); }
 .abertas { padding: 0; list-style: none; } .abertas li { margin-bottom: .6rem; } .abertas span { display: block; color: var(--suave); font-size: .95rem; }
 .indice summary { padding: .4rem 0; color: var(--azul); font-weight: 600; cursor: pointer; } .indice section { margin-top: 1rem; } .indice h2 { font-size: 1.05rem; margin: 0; } .indice section > p { margin: 0 0 .4rem; color: var(--suave); font-size: .9rem; }

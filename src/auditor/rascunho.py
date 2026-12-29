@@ -670,7 +670,7 @@ UNIAO_EUROPEIA = (
     "Luxemburgo", "Malta", "Países Baixos", "Polônia", "Portugal", "Romênia", "Suécia",
 )
 PAIS_RECONHECIDO = "País com proteção reconhecida pela ANPD"
-SEM_PROTECAO_PUBLICADA = "Não informada pela empresa"
+SEM_PROTECAO_PUBLICADA = "Não informada pela empresa"  # não vale mais como resposta (decisão de 29/12/2026)
 # Resolução CD/ANPD nº 19/2024, arts. 3º, V, 5º e 6º
 ENVIO, COLETA = "envio", "coleta"
 CAMINHOS = {
@@ -693,7 +693,7 @@ def destinos(dados: dict, p: Preenchimento = VAZIO) -> list[dict]:
     for g in grupos.values():
         pais = p.resposta(f"{g['chave']}.pais", "") or g["pais_sugerido"]
         caso = ENVIO if g["papel"] and g["papel"] != CONTROLADOR else COLETA
-        protecao = PAIS_RECONHECIDO if pais in UNIAO_EUROPEIA else g["garantia"] or SEM_PROTECAO_PUBLICADA
+        protecao = PAIS_RECONHECIDO if pais in UNIAO_EUROPEIA else g["garantia"] or ""  # vazia: falta responder
         achados.append(g | {"pais": pais, "caso_sugerido": caso, "protecao_sugerida": protecao})
     return achados
 
@@ -711,7 +711,9 @@ def _exterior(dados: dict, p: Preenchimento) -> str:
     linhas = []
     for g in fora:
         def r(campo: str, sugestao: str | None, chave: str = g["chave"]) -> str:
-            return p.resposta(f"{chave}.{campo}", _sugerido(sugestao, ROTULOS.get(campo, campo)))
+            sugerido = _sugerido(sugestao, ROTULOS.get(campo, campo))
+            resposta = p.resposta(f"{chave}.{campo}", sugerido)
+            return sugerido if resposta == SEM_PROTECAO_PUBLICADA else resposta
 
         caso = p.resposta(f"{g['chave']}.caso", "") or g["caso_sugerido"]
         linhas.append([

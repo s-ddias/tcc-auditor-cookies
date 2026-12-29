@@ -20,8 +20,8 @@ from ..rascunho import (
 )
 from ..regras import AMBIGUO, DESEMPENHO, NECESSARIO, PUBLICIDADE
 from ..servicos import (
-    A_PREFERENCIA, BRASIL, CONTROLADOR, IDENTIFICA, OPERADOR, PRAZO_DA_EMPRESA, PREVISAO_DO_TEMPO, PROGRAMAS, SEM_PAIS, SEM_PRAZO,
-    UM_CODIGO, vistos,
+    A_PREFERENCIA, BRASIL, CONTROLADOR, DO_SITE, DO_VLIBRAS, IDENTIFICA, OPERADOR, PRAZO_DA_EMPRESA, PREVISAO_DO_TEMPO, PROGRAMAS, SEM_PAIS, SEM_PRAZO,
+    UM_CODIGO, pertence, vistos,
 )
 from .recursos import Recurso, a_classificar
 
@@ -53,6 +53,16 @@ class Campo:
     onde: str = ""  # página de onde saiu a sugestão
     link: str = ""  # página para conferir
     detalhe: str = ""  # nome curto. Com ele, o campo fica recolhido em "Detalhes da empresa"
+    aviso: tuple[str, str] | None = None  # (valor, texto): o texto aparece enquanto o valor estiver escolhido
+
+
+@dataclass(frozen=True)
+class Saida:
+    """Como resolver um caso que a resposta sozinha não resolve."""
+
+    titulo: str
+    abertura: str
+    passos: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -65,6 +75,7 @@ class Pendencia:
     quem_sabe: str
     campos: tuple[Campo, ...]
     detalhes: tuple[str, ...] = field(default=())
+    saidas: tuple[Saida, ...] = ()
 
 
 def _opcoes(*valores: str) -> tuple[Opcao, ...]:
@@ -104,7 +115,42 @@ CASOS = (
     Opcao(ENVIO, "Este órgão envia à empresa", "A empresa trabalha para o órgão: é transferência internacional."),
     Opcao(COLETA, "A empresa coleta direto", "Ela recebe do navegador e usa por conta própria: é coleta internacional."),
 )
-PROTECOES = ("Cláusulas-padrão aprovadas pela ANPD", PAIS_RECONHECIDO, SEM_PROTECAO_PUBLICADA)
+PROTECOES = ("Cláusulas-padrão aprovadas pela ANPD", PAIS_RECONHECIDO)
+# Guia de Cookies da ANPD, p. 26-27: exemplo do centro cultural municipal
+MEDICAO_SEMPRE_LIGADA = (
+    "Contar visitas sem pedir permissão só combina com o exemplo do Guia da ANPD (p. 26-27) se três condições valerem: "
+    "os números são agregados, sem perfil de cada pessoa; os dados não vão para outra empresa; e a pessoa pode se opor. "
+    "O banner desta ferramenta não cria essa opção de se opor: combine com a TI. Se faltar uma condição, troque para "
+    "“Só com permissão: mede visitas”."
+)
+
+
+JSDELIVR = "jsDelivr"
+SAIDAS_DO_JSDELIVR = {
+    DO_SITE: Saida(
+        "jsDelivr: arquivos que a TI pôs no site",
+        "Se a TI guardar estes arquivos no próprio site, o navegador do visitante deixa de buscá-los no jsDelivr.",
+        ("Procure “jsdelivr.net” e “bootstrapcdn.com” (da mesma empresa) no código das páginas, para achar cada arquivo.",
+         "Baixe a mesma versão de cada um e guarde no servidor do site.",
+         "Troque os endereços em uma cópia de teste e veja se as páginas continuam funcionando.",
+         "Publique e analise o site de novo.")),
+    DO_VLIBRAS: Saida(
+        "jsDelivr: arquivos que vêm do VLibras",
+        "O site só chama o VLibras, e é ele que busca os próprios arquivos no jsDelivr. Guardar arquivos no site não resolve.",
+        ("Não tire o VLibras por causa disso: acessibilidade é obrigatória em site de órgão público (Lei nº 13.146/2015, art. 63).",
+         "Pergunte ao jurídico quem responde por este envio: o órgão ou quem mantém o VLibras.",
+         "Quando houver uma posição, escolha a proteção no campo acima. Até lá, deixe para depois.")),
+}
+
+
+def _saidas_do_jsdelivr(dados: dict) -> tuple[Saida, ...]:
+    """Trabalho guardado antes de 29/12/2026 não diz a origem: mostra os dois casos."""
+    vistas = set()
+    for host, uso in (dados.get("enderecos") or {}).items():
+        if any(s.startswith(f"{JSDELIVR}|") for s in uso.get("servicos", ())):
+            # O mesmo serviço tem outro endereço, bootstrapcdn.com, que o VLibras não usa.
+            vistas |= set(uso.get("origens", ())) or ({DO_SITE, DO_VLIBRAS} if pertence(host, "jsdelivr.net") else {DO_SITE})
+    return tuple(s for origem, s in SAIDAS_DO_JSDELIVR.items() if origem in vistas)
 
 
 def listar(auditoria: dict, dados: dict, respostas: dict[str, str] | None = None) -> list[Pendencia]:
@@ -143,6 +189,8 @@ def _erro(c: Campo, valor: str) -> str:
         return "Escreva um endereço de página, como https://www.suacidade.gov.br/privacidade."
     if c.tipo == "canal" and not (normalizar_endereco(valor) or EMAIL.fullmatch(valor)):
         return "Escreva o endereço da página ou um e-mail."
+    if c.id.endswith(".protecao") and valor == SEM_PROTECAO_PUBLICADA:
+        return "Escolha uma opção."  # era aceita até 29/12/2026 e pode estar em um trabalho guardado
     if c.opcoes and not c.outro and valor not in [o.valor for o in c.opcoes]:
         return "Escolha uma opção."
     return ""
@@ -401,7 +449,8 @@ def _recursos(auditoria: dict) -> Iterator[Pendencia]:
         campos.append(Campo(
             f"recurso:{r.chave}.categoria", _para_que(r), "lista",
             "Parece contar visitas no próprio site. Se não depender de permissão, a política precisa dizer o motivo legal."
-            if r.proprio else motivo, categoria, CATEGORIAS, grupo=r.nome, link=r.servico.entrada.get("fonte") or ""))
+            if r.proprio else motivo, categoria, CATEGORIAS, grupo=r.nome, link=r.servico.entrada.get("fonte") or "",
+            aviso=(NECESSARIO, MEDICAO_SEMPRE_LIGADA) if r.proprio else None))
     if campos:
         yield Pendencia(
             "recursos", CONFERIR, "O que carrega sempre e o que só carrega com permissão?",
@@ -487,12 +536,14 @@ def _empresas(dados: dict, p: Preenchimento) -> Iterator[Pendencia]:
 
 
 def _exterior(dados: dict, p: Preenchimento) -> Iterator[Pendencia]:
-    campos = []
+    campos, saidas = [], ()
     for g in destinos(dados, p):
         if g["pais_sugerido"] in (None, BRASIL):
             continue  # sem país, quem pergunta é o campo da empresa desconhecida
         chave = g["chave"]
         grupo = empresa_e_servicos(g)
+        if JSDELIVR in g["servicos"] and not g["protecao_sugerida"]:
+            saidas = _saidas_do_jsdelivr(dados)
         campos += [
             Campo(f"{chave}.pais", "País", "lista", "", g["pais_sugerido"], _opcoes(*dict.fromkeys((g["pais_sugerido"], *PAISES))),
                   True, grupo=grupo, link=g["link"] or ""),
@@ -500,18 +551,21 @@ def _exterior(dados: dict, p: Preenchimento) -> Iterator[Pendencia]:
                   grupo=grupo),
             Campo(f"{chave}.protecao", "Proteção", "lista",
                   "Não achamos as cláusulas aprovadas pela ANPD para esta empresa. A lei pede uma proteção para este envio "
-                  "(LGPD, art. 33): mostre ao jurídico." if g["protecao_sugerida"] == SEM_PROTECAO_PUBLICADA else "",
+                  "(LGPD, art. 33): mostre ao jurídico e responda quando souber." if not g["protecao_sugerida"] else "",
                   g["protecao_sugerida"], _opcoes(*PROTECOES), True, so_se=(f"{chave}.caso", ENVIO), grupo=grupo),
         ]
     if campos:
         campos = tuple(campos)
+        tipo = _tipo(campos)
         yield Pendencia(
-            "exterior", CONFERIR, "Quais empresas recebem os dados fora do Brasil?",
-            "Você não precisa descobrir nada. Usamos dois critérios. Primeiro, o país da empresa dona do endereço. Depois, o papel "
+            "exterior", tipo, "Quais empresas recebem os dados fora do Brasil?",
+            ("Você não precisa descobrir nada. " if tipo == CONFERIR else
+             "Falta só a proteção usada no envio, nas empresas destacadas. O resto já vem sugerido. ")
+            + "Usamos dois critérios. Primeiro, o país da empresa dona do endereço. Depois, o papel "
             "dela: se trabalha para o órgão, é o órgão que envia os dados; se usa os dados por conta própria, é ela que coleta "
             "direto do navegador. A ANPD trata cada caso de um jeito, e a palavra final é do jurídico.",
             "Resolução CD/ANPD nº 19/2024, arts. 3º, V, 5º, 6º, 9º e 17; Resolução CD/ANPD nº 32/2026 (União Europeia)",
-            "Jurídico ou encarregado, só para confirmar", campos,
+            "Jurídico ou encarregado", campos, saidas=saidas,
         )
 
 

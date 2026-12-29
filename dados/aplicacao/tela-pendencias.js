@@ -120,6 +120,8 @@ export function telaPendencias(app, tela) {
       ...(grupos.length ? [el("div", { classe: "itens" }, grupos.map((g) => g.caixa))] : [...campos.values()].filter(({ c }) => !c.detalhe).map(({ c, caixa }) => [caixa, estimativas.get(c.id)?.caixa]).flat().filter(Boolean)),
       ...(empresa ? [empresa.caixa] : []),
       ...(estimativas.size ? [sobreAEstimativa([...estimativas.values()])] : []),
+      ...(p.saidas.length ? [el("section", { classe: "como-resolver" }, el("h3", {}, "Como resolver"),
+        p.saidas.map((s) => recolhido(s.titulo, el("p", {}, s.abertura), el("ol", {}, s.passos.map((x) => el("li", {}, x))))))] : []),
       el("div", { classe: "saidas" },
         el("button", { type: "submit", classe: "botao" }, p.tipo === "conferir" ? "Está certo, seguir" : "Responder e seguir"),
         el("button", { type: "button", classe: "botao texto", aoClick: () => registrar("depois") }, "Deixar para depois")),
@@ -164,7 +166,7 @@ function textoDasPerguntas(app, pendencias) {
   return [
     `Perguntas sobre os cookies do site ${app.visao.site}:`, "",
     ...pendencias.flatMap((p, i) => {
-      const falta = p.campos.filter((c) => !c.so_se && !c.sugestao).map((c) => (c.grupo ? `${c.grupo}, ${c.rotulo.toLowerCase()}` : c.rotulo));
+      const falta = p.campos.filter((c) => c.id in p.erros && !c.sugestao).map((c) => (c.grupo ? `${c.grupo}, ${c.rotulo.toLowerCase()}` : c.rotulo));
       return [`${i + 1}. ${p.pergunta}`, `   ${p.explicacao}`,
         falta.length ? `   Precisamos de: ${falta.join("; ")}.` : "   A ferramenta já tem uma sugestão. Precisamos que alguém confirme.", ""];
     }),
@@ -179,6 +181,7 @@ function montarGrupos(p, campos, aparece, estimativas) {
     const seus = [...campos.values()].filter(({ c }) => c.grupo === nome);
     const resumo = el("div", { classe: "item-resumo" });
     const corpo = el("div", { classe: "item-campos" }, seus.map((campo) => campo.caixa));
+    const avisos = el("div", { role: "status" });
     const falta = () => seus.some((campo) => aparece(campo) && campo.c.tipo !== "marcar" && !campo.ler().trim());
     const botao = el("button", { type: "button", classe: "ligacao", "aria-label": `Mudar: ${nome}`, aoClick: () => mudar(corpo.hidden) }, "Mudar");
     const mudar = (aberto) => {
@@ -187,16 +190,21 @@ function montarGrupos(p, campos, aparece, estimativas) {
       botao.setAttribute("aria-expanded", String(aberto));
       if (aberto && document.activeElement === botao) seus[0].focar();
     };
-    const resumir = () => resumo.replaceChildren(el("dl", {}, seus.filter(aparece).map(({ c, ler }) =>
+    const resumir = () => {
+      const valem = seus.filter((campo) => aparece(campo) && campo.c.aviso?.[0] === campo.ler());
+      // Só troca quando muda: senão, o leitor de tela repetiria o aviso a cada clique.
+      if (valem.length !== avisos.childElementCount) avisos.replaceChildren(...valem.map(({ c }) => el("p", { classe: "aviso-do-item" }, c.aviso[1])));
+      resumo.replaceChildren(el("dl", {}, seus.filter(aparece).map(({ c, ler }) =>
       el("div", {}, el("dt", {}, c.rotulo), el("dd", {}, porExtenso(c, ler().trim()) || "falta responder")))),
     ...seus.filter((campo) => aparece(campo) && campo.c.dica && campo.ler() === campo.c.sugestao && campo.c.sugestao)
       .map(({ c }) => el("p", { classe: "dica" }, c.dica)),
     ...seus.map(({ c }) => estimativas.get(c.id)?.caixa).filter(Boolean));
+    };
     const precisa = falta();
     mudar(precisa);
     return {
       precisa, resumir, abrir: () => mudar(true), tem: (id) => seus.some(({ c }) => c.id === id),
-      caixa: el("section", { classe: precisa ? "item falta" : "item" }, el("div", { classe: "item-topo" }, el("h3", {}, nome), botao), resumo, corpo),
+      caixa: el("section", { classe: precisa ? "item falta" : "item" }, el("div", { classe: "item-topo" }, el("h3", {}, nome), botao), resumo, corpo, avisos),
     };
   });
   // O que falta vem primeiro.

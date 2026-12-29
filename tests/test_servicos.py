@@ -106,3 +106,13 @@ def test_apresentacao_vem_da_pagina_da_propria_empresa():
 
     assert apresentar_empresas(dados, "teste", threading.Event(), baixar) == {"def.example": "DEF. Mapas para sites"}
     assert pedidas == ["https://def.example/", "https://abc.example/"]  # só os desconhecidos, e antes os sem pista
+
+def test_jsdelivr_diz_se_o_arquivo_e_do_vlibras():
+    vlibras = "https://cdn.jsdelivr.net/gh/spbgovbr-vlibras/vlibras-portal@v7.12.3/app/vlibras-plugin.js"
+    bootstrap = "https://cdn.jsdelivr.net/npm/bootstrap@5/dist/js/bootstrap.min.js"
+
+    def origens(*urls):
+        return usos([(u, "script") for u in urls])["cdn.jsdelivr.net"]["origens"]
+
+    assert origens(vlibras) == ["vlibras"] and origens(bootstrap) == ["site"] and origens(vlibras, bootstrap) == ["site", "vlibras"]
+    assert "origens" not in usos([("https://www.youtube.com/embed/x", "document")])["www.youtube.com"]

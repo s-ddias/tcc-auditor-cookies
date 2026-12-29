@@ -195,6 +195,62 @@ def test_operador_envia_e_controlador_coleta():
     assert next(v for k, v in casos.items() if "YouTube" in k) == "coleta"
 
 
+def com_jsdelivr(*origens: str) -> dict:
+    """O exemplo, com uma empresa de fora do Brasil que trabalha para o órgão e não publica a proteção."""
+    t = exemplo()
+    next(i for i in t["auditoria"]["itens"] if i["id"] == "A7")["evidencias"].append("cdn.jsdelivr.net")
+    t["auditoria"]["enderecos"]["cdn.jsdelivr.net"] = {"servicos": ["jsDelivr|cdn.jsdelivr.net"], "tipos": ["script"]} | (
+        {"origens": list(origens)} if origens else {})
+    return t
+
+
+@pytest.mark.parametrize(("origens", "titulos"), [
+    (("vlibras",), ["VLibras"]), (("site",), ["TI pôs"]), (("site", "vlibras"), ["TI pôs", "VLibras"]),
+    ((), ["TI pôs", "VLibras"]),  # trabalho antigo, sem a origem
+])
+def test_saida_do_jsdelivr_depende_de_quem_chamou(origens, titulos):
+    p = pergunta(Trabalho.de(com_jsdelivr(*origens)), "exterior")
+    assert p.tipo == RESPONDER and len(p.saidas) == len(titulos)  # a proteção continua como pendência nos dois
+    assert all(x in s.titulo for x, s in zip(titulos, p.saidas))
+
+
+def test_sem_jsdelivr_nao_ha_saida():
+    assert not any(p.saidas for p in Trabalho.de(exemplo()).pendencias)
+
+
+def test_protecao_nao_publicada_falta_responder():
+    t = com_jsdelivr()
+    p = pergunta(Trabalho.de(t), "exterior")
+    campo = next(c for c in p.campos if c.id.endswith(".protecao") and "jsDelivr" in c.grupo)
+    assert p.tipo == RESPONDER and not campo.sugestao and "jurídico" in campo.dica
+    # Nem confirmar a tela nem a resposta que valia antes bastam. O resto do trabalho não trava.
+    responder_tudo(t)
+    for resposta in ("", "Não informada pela empresa"):
+        t["respostas"][campo.id] = resposta
+        v = Trabalho.de(t)
+        assert [x.id for x in v.faltam] == ["exterior"] and not v.completo
+        assert "[PREENCHER: proteção]" in v.politica() and "Não informada pela empresa" not in v.politica()
+        assert pacote.nome_do_pacote(v).endswith("-INCOMPLETO.zip") and p.pergunta in pacote.arquivos(v)[pacote.O_QUE_FALTA]
+    t["respostas"][campo.id] = "Cláusulas específicas do contrato"
+    v = Trabalho.de(t)
+    assert v.completo and "Cláusulas específicas do contrato" in v.politica()
+
+
+def com_medicao_propria() -> dict:
+    t = exemplo()
+    t["auditoria"]["rastreadores"].append({
+        "url": "https://estatistica.vilaficticia.example/matomo.js", "dominio": "vilaficticia.example", "proprio": True})
+    return t
+
+
+def test_medicao_do_proprio_site_avisa_as_condicoes_do_guia():
+    campos = pergunta(Trabalho.de(com_medicao_propria()), "recursos").campos
+    avisos = {c.grupo: c.aviso for c in campos if c.aviso}
+    assert list(avisos) == ["Medição em estatistica.vilaficticia.example"]  # só na medição, e não em todo recurso
+    valor, texto = avisos.popitem()[1]
+    assert valor == "necessario" and all(x in texto for x in ("agregados", "outra empresa", "se opor", "p. 26-27"))
+
+
 def test_politicas_na_mesma_pagina_dispensam_o_segundo_endereco():
     t = exemplo()
     t["respostas"] |= {"politica.mesma": "sim", "politica.endereco": ""}

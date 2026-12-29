@@ -17,7 +17,7 @@ from bs4 import BeautifulSoup
 from auditor.aplicacao import pacote, servidor, visita
 from auditor.aplicacao.trabalho import Trabalho, abrir
 from auditor.servicos import catalogo
-from test_aplicacao import CLIMA, auditoria, exemplo, responder_tudo, so_necessarios, trabalho_completo
+from test_aplicacao import CLIMA, auditoria, com_jsdelivr, com_medicao_propria, exemplo, responder_tudo, so_necessarios, trabalho_completo
 
 ETAPAS = ["Começo", "O que encontramos", "O que falta responder", "Banner e política", "Veja funcionando", "Baixar"]
 FORA = re.compile(r"^https?://(?!127\.0\.0\.1)")
@@ -264,6 +264,35 @@ def test_conferir_e_um_clique_e_corrigir_abre_so_aquele_item(janela):
     abrir_pergunta(j, "base legal")
     assert pg.locator(".pergunta fieldset").count() == 4
     assert pg.inner_text(".pergunta").count("A pessoa permite e pode voltar atrás.") == 1  # explica uma vez só
+
+
+def test_medicao_sempre_ligada_mostra_o_aviso_so_nessa_escolha(janela):
+    j = janela()
+    carregar(j, com_medicao_propria(), 3)
+    abrir_pergunta(j, "O que carrega sempre")
+    item = j.pg.locator(".item", has_text="Medição em")
+    assert not item.locator(".aviso-do-item").count()
+    item.locator(".item-topo button").click()
+    item.locator("select").select_option("necessario")
+    assert "a pessoa pode se opor" in item.locator(".aviso-do-item").inner_text()
+    item.locator("select").select_option("desempenho")
+    assert not item.locator(".aviso-do-item").count()
+    assert not j.falhas
+
+
+def test_protecao_que_falta_aparece_aberta_e_nao_deixa_confirmar(janela):
+    j = janela()
+    carregar(j, com_jsdelivr(), 3)
+    abrir_pergunta(j, "Quais empresas recebem os dados fora")
+    item = j.pg.locator(".item.falta")
+    j.pg.click("text=jsDelivr: arquivos que vêm do VLibras")
+    assert "Não tire o VLibras" in j.pg.inner_text(".como-resolver")
+    assert item.count() == 1 and "jsDelivr" in item.inner_text() and "falta responder" in item.inner_text()
+    j.pg.click(".pergunta button[type=submit]")
+    j.pg.wait_for_selector(".item.falta .erro:visible")
+    item.get_by_label("Proteção", exact=True).select_option("Cláusulas-padrão aprovadas pela ANPD")
+    seguir(j)
+    assert not j.falhas
 
 
 def situacoes(j):

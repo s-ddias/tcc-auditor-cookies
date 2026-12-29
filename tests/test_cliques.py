@@ -113,6 +113,32 @@ def test_explicacao_dentro_do_rotulo_nao_vira_nome():
     assert vistos["B7"]["visto"] == "Já vem ligado: Estatística Recomendados para a prefeitura…"
 
 
+# Teste nas 10 cidades (28/12/2026): "Funcionais", travada e explicada como necessária, saía como opcional ligado
+SITE_PRECISA = "Necessários para o funcionamento do site e de seus recursos básicos."
+
+
+@pytest.mark.parametrize("nome, texto, travada, marketing_ligado, esperado", [
+    ("Funcionais", SITE_PRECISA, True, False, "certo"),
+    ("Funcionais", SITE_PRECISA, True, True, "corrigir"),  # a outra categoria continua apontada
+    ("Funcionais", SITE_PRECISA, False, False, "corrigir"),  # dá para desligar: é opcional
+    ("Funcionais", "Guardam suas preferências.", True, False, "corrigir"),  # só a trava não basta
+    ("Funcionais", "Não são necessários para o funcionamento do site.", True, False, "corrigir"),
+    ("Funcionais", "São necessários ao mapa da cidade.", True, False, "corrigir"),
+    ("Estatísticas", SITE_PRECISA, True, False, "corrigir"),  # a explicação do site não basta
+    ("Publicidade", SITE_PRECISA, True, False, "corrigir"),
+])
+def test_categoria_necessaria_com_outro_nome(nome, texto, travada, marketing_ligado, esperado):
+    opcoes = [{"nome": nome, "texto": f"{nome} {texto}", "marcada": True, "travada": travada},
+              {"nome": "Marketing", "texto": "Marketing Exibem anúncios.", "marcada": marketing_ligado, "travada": False}]
+    robo = {"cliques": [], "opcoes": opcoes, "itens": avaliar_opcoes(opcoes), "aviso": "abertura", "botoes": {"configurar": ["Personalizar"]}}
+    antes = [dict(i) for i in robo["itens"]]
+    b7 = quesitos(com_botoes(False, True, robo=robo))["B7"]
+    assert b7["resultado"] == esperado
+    if esperado == "corrigir" and marketing_ligado:
+        assert b7["visto"] == "Já vem ligado: Marketing."
+    assert robo["itens"] == antes  # o que a visita guardou não muda
+
+
 # Questão 61 (decidida em 19/12/2026): o B10 depende do tipo de lista, e não do número de opções
 POR_COOKIE = "".join(f"<div><label><input type=checkbox> {nome}</label></div>" for nome in (
     '"_ga*" - Medição de visitas', '"avisosLidos" - Avisos que a pessoa já leu', '"ultimoLogin" - Dados do último acesso'))
